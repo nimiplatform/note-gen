@@ -5,8 +5,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import useArticleStore, { DirTree } from "@/stores/article";
-import { BaseDirectory, rename } from '@tauri-apps/plugin-fs'
-import { exists, writeTextFile } from '@/lib/nimi/workspace-files';
+import { exists, renameNote, writeTextFile } from '@/lib/nimi/workspace-files';
 import { moveSelfHostedWorkspacePath } from '@/lib/self-hosted-sync/files'
 import { withWorkspacePathMove } from '@/lib/sync/workspace-path-moves'
 import { Copy, Download, ExternalLink, File, FileCode, FileJson, FileLock, FileText, FileUp, FolderOpen, ImageIcon, LoaderCircle, Trash2 } from "lucide-react"
@@ -456,13 +455,8 @@ export function FileItem({
           await withWorkspacePathMove(path, targetRelativePath, async () => {
             if (await moveSelfHostedWorkspacePath(path, targetRelativePath)) {
               // Rust journal already completed the atomic move.
-            } else if (workspace.isCustom) {
-              await rename(oldPathOptions.path, newPathOptions.path)
             } else {
-              await rename(oldPathOptions.path, newPathOptions.path, {
-                newPathBaseDir: BaseDirectory.AppData,
-                oldPathBaseDir: BaseDirectory.AppData
-              })
+              await renameNote(oldPathOptions.path, newPathOptions.path, { baseDir: oldPathOptions.baseDir })
             }
             await syncOpenTabsForPathChange(path, targetRelativePath, false)
             try {
@@ -473,13 +467,8 @@ export function FileItem({
             } catch (error) {
               if (await moveSelfHostedWorkspacePath(targetRelativePath, path)) {
                 // Rust journal already completed the rollback.
-              } else if (workspace.isCustom) {
-                await rename(newPathOptions.path, oldPathOptions.path)
               } else {
-                await rename(newPathOptions.path, oldPathOptions.path, {
-                  newPathBaseDir: BaseDirectory.AppData,
-                  oldPathBaseDir: BaseDirectory.AppData,
-                })
+                await renameNote(newPathOptions.path, oldPathOptions.path, { baseDir: newPathOptions.baseDir })
               }
               await syncOpenTabsForPathChange(targetRelativePath, path, false)
               throw error
@@ -514,10 +503,12 @@ export function FileItem({
           return
         } else {
           // 创建新文件
-          if (workspace.isCustom) {
-            await writeTextFile(pathOptions.path, '')
-          } else {
-            await writeTextFile(pathOptions.path, '', { baseDir: pathOptions.baseDir })
+          try {
+            await writeTextFile(pathOptions.path, '', { baseDir: pathOptions.baseDir, createNew: true })
+          } catch (error) {
+            setRenameError(error instanceof Error ? error.message : String(error))
+            setTimeout(() => inputRef.current?.focus(), 0)
+            return
           }
         }
       }

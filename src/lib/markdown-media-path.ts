@@ -1,4 +1,4 @@
-import { readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { readDir, readTextFile, writeTextFile } from '@/lib/nimi/workspace-files'
 
 import emitter from '@/lib/emitter'
 import {

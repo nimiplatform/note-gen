@@ -1,4 +1,5 @@
 import { link, lstat, mkdir, readFile, readdir, realpath, rename, unlink, writeFile } from 'node:fs/promises'
+import { linkSync, unlinkSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { NimiElectronCommandHandler } from '@nimiplatform/kit/shell/electron/main'
@@ -14,6 +15,7 @@ const definitions = [
   ['list', 'List Markdown notes and folders', 'read', schema({path:relativePath},['path']), schema({entries:{type:'array',items:entrySchema}},['entries'])],
   ['read', 'Read a Markdown note', 'read', schema({path:relativePath},['path']), schema({text},['text'])],
   ['write', 'Save a Markdown note', 'write', schema({path:relativePath,text,createNew:{type:'boolean'}},['path','text']), schema({saved:{type:'boolean'}},['saved'])],
+  ['rename', 'Rename a Markdown note', 'write', schema({path:relativePath,newPath:relativePath},['path','newPath']), schema({saved:{type:'boolean'}},['saved'])],
   ['mkdir', 'Create a note folder', 'write', schema({path:relativePath},['path']), schema({saved:{type:'boolean'}},['saved'])],
   ['exists', 'Check a note or folder', 'read', schema({path:relativePath},['path']), schema({exists:{type:'boolean'}},['exists'])],
 ]
@@ -37,11 +39,11 @@ export function noteWorkspace(profile: string) {
     return realpath(selected)
   }
   let ready = loadRoot()
-  async function resolveFile(value: unknown) {
+  async function resolveFile(value: unknown, root: string) {
     if (typeof value !== 'string' || value.length>2048 || value.includes('\\') || value.includes(':') || value.includes('\0')) throw new Error('NOTE_INVALID_PATH')
     const parts = value ? value.split('/') : []
     if (parts.some(part=>!part || part.startsWith('.') || /[<>|?*"\x00-\x1f]/.test(part) || /[. ]$/.test(part) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) throw new Error('NOTE_INVALID_PATH')
-    let candidate = await ready
+    let candidate = root
     for (const part of parts) {
       candidate = path.join(candidate, part)
       const info = await lstat(candidate).catch((error:NodeJS.ErrnoException)=>{if(error.code==='ENOENT')return null;throw error})
@@ -50,7 +52,8 @@ export function noteWorkspace(profile: string) {
     return candidate
   }
   async function run(name:string, payload:Record<string,unknown>, remote=false) {
-    const file=await resolveFile(payload.path)
+    const root = await ready
+    const file=await resolveFile(payload.path, root)
     const isNote=/\.(md|markdown)$/i.test(file)
     if (name==='note.list') {
       const entries=(await readdir(file,{withFileTypes:true})).filter(e=>!e.isSymbolicLink() && !e.name.startsWith('.') && (e.isDirectory() || /\.(md|markdown)$/i.test(e.name)))
@@ -62,6 +65,16 @@ export function noteWorkspace(profile: string) {
     }
     if (name==='note.mkdir') {await mkdir(file,{recursive:true});return {saved:true}}
     if (!isNote) throw new Error('NOTE_EXPECTED_MARKDOWN')
+    if (name === 'note.rename') {
+      const destination = await resolveFile(payload.newPath, root)
+      if (path.dirname(file) !== path.dirname(destination) || !/\.(md|markdown)$/i.test(destination) || !(await lstat(file)).isFile())
+        throw new Error('Choose a Markdown filename in the same folder.')
+      // Keep the two directory changes together so another note command cannot save between them.
+      linkSync(file, destination)
+      try { unlinkSync(file) }
+      catch (error) { unlinkSync(destination); throw error }
+      return {saved:true}
+    }
     if(name==='note.read') {
       if(remote && (await lstat(file)).size>maxNoteBytes)throw new Error('NOTE_TOO_LARGE')
       return {text:await readFile(file,'utf8')}

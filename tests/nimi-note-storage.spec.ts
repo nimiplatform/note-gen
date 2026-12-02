@@ -17,6 +17,12 @@ test('a Markdown note survives reopening the profile and exclusive creation prot
     await call('note.write', input)
     await assert.rejects(async () => call('note.write', {...input,text:'替换',createNew:true}))
     assert.deepEqual(await call('note.read',{path:input.path}),{text:input.text})
+    await call('note.write', {path:'目标.md', text:'existing'})
+    await assert.rejects(async () => call('note.rename', {path:input.path, newPath:'目标.md'}))
+    assert.deepEqual(await call('note.read',{path:'目标.md'}), {text:'existing'})
+    await call('note.rename', {path:input.path, newPath:'改名.md'})
+    assert.deepEqual(await call('note.read',{path:'改名.md'}), {text:input.text})
+    assert.deepEqual(await call('note.exists',{path:input.path}), {exists:false})
     await assert.rejects(async () => call('note.read',{path:'../private.md'}))
   } finally { await rm(root,{force:true,recursive:true}) }
 })

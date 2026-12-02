@@ -46,6 +46,9 @@ export async function mkdir(input:string|URL,options?:FileOptions & {recursive?:
 export async function readTextFile(input:string|URL,options?:FileOptions) {
   return (await call<{text:string}>('note.read',{path:notePath(input,options)})).text
 }
+export async function renameNote(source: string, destination: string, options?: FileOptions) {
+  await call('note.rename', {path: notePath(source, options), newPath: notePath(destination, options)})
+}
 export async function writeTextFile(input:string|URL,text:string,options?:FileOptions & {createNew?:boolean}) {
   await call('note.write',{path:notePath(input,options),text,...(options?.createNew ? { createNew: true } : {})})
 }

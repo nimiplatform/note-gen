@@ -3179,9 +3179,6 @@ const useArticleStore = create<NoteState>((set, get) => ({
     const cacheTree = cloneDeep(get().fileTree)
     const currentFolder = path.includes('/') ? getCurrentFolder(path, cacheTree) : cacheTree.find(item => item.name === path)
     
-    // 获取工作区路径信息
-    const workspace = await getWorkspacePath()
-    
     // 创建新文件
     const file = `新建文件-${new Date().getTime()}.md`
     const fullPath = `${path}/${file}`
@@ -3190,10 +3187,8 @@ const useArticleStore = create<NoteState>((set, get) => ({
     // 写入空文件
     if (await writeSelfHostedWorkspaceText(fullPath, '')) {
       // Rust journal already persisted the synchronized file.
-    } else if (workspace.isCustom) {
-      await writeTextFile(pathOptions.path, '')
     } else {
-      await writeTextFile(pathOptions.path, '', { baseDir: pathOptions.baseDir })
+      await writeTextFile(pathOptions.path, '', { baseDir: pathOptions.baseDir, createNew: true })
     }
 
     // 更新树
@@ -3619,10 +3614,8 @@ const useArticleStore = create<NoteState>((set, get) => ({
         try {
           if (await writeSelfHostedWorkspaceText(actualPath, '')) {
             // Rust journal already persisted the file.
-          } else if (!pathOptions.baseDir) {
-            await writeTextFile(pathOptions.path, '')
           } else {
-            await writeTextFile(pathOptions.path, '', { baseDir: pathOptions.baseDir })
+            await writeTextFile(pathOptions.path, '', { baseDir: pathOptions.baseDir, createNew: true })
           }
           if (isCurrentArticleRead()) {
             set({ currentArticle: '', loading: false })
