@@ -1,9 +1,9 @@
 {
   "name": "note-gen",
-  "version": "0.1.0",
+  "version": "0.40.1",
   "private": true,
   "scripts": {
-    "dev": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next dev --turbopack -p 3456 -H 0.0.0.0",
+    "dev": "nimi-app dev --shell electron",
     "build": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next build --turbopack && pnpm build:prune-maps",
     "plugin-runtime:build": "esbuild src/lib/plugins/runtime/plugin-runtime.worker.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=public/plugin-runtime.js",
     "plugin-runtime:watch": "pnpm plugin-runtime:build --watch",
@@ -18,7 +18,20 @@
     "ios-build": "npm run sync-version && pnpm tauri ios build --open",
     "macos-app-store-build": "tauri build --config src-tauri/tauri.macos-app-store.conf.json",
     "plugin-api:check-version": "python3 scripts/check-plugin-contract.py",
-    "plugin-market:check-key": "bash ./scripts/check-plugin-market-public-key.sh"
+    "plugin-market:check-key": "bash ./scripts/check-plugin-market-public-key.sh",
+    "dev:upstream": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next dev --turbopack -p 3456 -H 0.0.0.0",
+    "dev:renderer": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next dev --turbopack --hostname 127.0.0.1 --port 3456",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
+    "dev:web": "nimi-app dev --platform web",
+    "dev:web-renderer": "vite --config vite.web.config.ts",
+    "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
+    "test:app": "node --test \"src/**/*.spec.mjs\" && tsx --test tests/nimi-note-storage.spec.ts",
+    "build:electron:production": "pnpm run build && pnpm run build:electron && node scripts/package-electron-production.mjs",
+    "postinstall": "install-electron --no",
+    "dev:shell": "nimi-app dev",
+    "dev:electron": "nimi-app dev --shell electron",
+    "sync": "nimi-app sync",
+    "pack": "nimi-app pack"
   },
   "dependencies": {
     "@antv/infographic": "^0.2.7",
@@ -39,6 +52,8 @@
     "@json-render/core": "0.21.3",
     "@json-render/react": "0.21.3",
     "@mozilla/readability": "^0.6.0",
+    "@nimiplatform/kit": "0.24.0-rc.29",
+    "@nimiplatform/sdk": "0.24.0-rc.16",
     "@notegen/plugin-api": "0.1.14",
     "@sereneinserenade/tiptap-search-and-replace": "^0.1.1",
     "@shadcn/react": "^0.2.1",
@@ -149,24 +164,36 @@
     "zustand": "^5.0.1"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "@nimiplatform/app-tools": "0.16.0-rc.32",
+    "@nimiplatform/nimi-coding": "0.7.1",
     "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "2.11.3",
     "@types/crypto-js": "^4.2.2",
     "@types/markdown-it": "^14.1.2",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/turndown": "^5.0.6",
+    "@vitejs/plugin-react": "^6.2.1",
+    "electron": "^45.4.1",
     "esbuild": "0.28.2",
     "eslint": "^8",
     "eslint-config-next": "15.0.3",
+    "pngjs": "7.0.0",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
     "tw-animate-css": "^1.4.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8.3.8"
   },
-  "pnpm": {
-    "overrides": {
-      "@lezer/common": "1.5.2"
-    }
-  }
+  "license": "GPL-3.0-only",
+  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=24.22.3 <25.0.0"
+  },
+  "type": "module",
+  "main": "dist-electron/main.js",
+  "author": "codexu and NoteGen contributors"
 }

@@ -11,8 +11,9 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/enhanced-context-menu"
 import useArticleStore, { DirTree } from "@/stores/article"
-import { writeTextFile, writeFile } from "@tauri-apps/plugin-fs"
-import { Store } from '@tauri-apps/plugin-store'
+import { writeFile } from '@tauri-apps/plugin-fs'
+import { writeTextFile } from '@/lib/nimi/workspace-files'
+import { Store } from '@/lib/nimi/preferences'
 import { FileItem } from './file-item'
 import { FileTreeExpansionMenu } from './file-tree-expansion-menu'
 import { FolderItem } from "./folder-item"

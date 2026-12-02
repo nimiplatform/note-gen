@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import type OpenAI from 'openai'
 import { z } from 'zod'
 import type { AiConfig } from '@/app/core/setting/config'
@@ -43,8 +43,8 @@ export function isWikiConfigurationError(error: unknown) {
 export async function createWikiAiSession(modelId: string | null | undefined, language: string): Promise<WikiAiSession> {
   const store = await Store.load('store.json')
   const selectedModel = modelId || await store.get<string>('primaryModel') || ''
-  const config = await getAISettingsByModelId(selectedModel, store)
-  if (!config?.model || !config.baseURL) throw new Error('WIKI_MODEL_NOT_CONFIGURED')
+  const config = await getAISettingsByModelId(selectedModel)
+  if (!config?.model) throw new Error('WIKI_MODEL_NOT_CONFIGURED')
   const { contextWindow } = await resolveModelCapacity(config)
   return {
     modelId: selectedModel,

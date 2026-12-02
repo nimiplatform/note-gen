@@ -1,7 +1,6 @@
 "use client"
 import { useTranslations } from 'next-intl'
 import * as React from "react"
-import { initMarksDb } from "@/db/marks"
 import { ControlScan } from "./control-scan"
 import { ControlText } from "./control-text"
 import { ControlImage } from "./control-image"
@@ -69,9 +68,6 @@ export function MarkHeader() {
     }
   }
 
-  React.useEffect(() => {
-    initMarksDb()
-  }, [])
 
   React.useEffect(() => {
     if (trashState) {

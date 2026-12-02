@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { exists, mkdir, readDir, readFile, readTextFile } from '@tauri-apps/plugin-fs'
 import { appDataDir, join } from '@tauri-apps/api/path'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { isBM25CacheFile, shouldExcludeSelfHostedWorkspaceEntry } from '@/config/sync-exclusions'
 import { executeRecordTransaction, getDb, initAllDatabases } from '@/db'
 import { decryptText } from './crypto'

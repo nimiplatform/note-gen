@@ -82,7 +82,7 @@ function ensureWorker() {
 
   try {
     // Bundle this entry independently to avoid Turbopack's Worker bootstrap.
-    const nextWorker = new window.Worker(`/markdown-lexer.js?v=${MARKDOWN_LEXER_VERSION}`, { type: 'module', name: 'notegen-markdown-lexer' })
+    const nextWorker = new window.Worker(`${process.env.NEXT_PUBLIC_NOTEGEN_ASSET_PREFIX ?? ""}/markdown-lexer.js?v=${MARKDOWN_LEXER_VERSION}`, { type: 'module', name: 'notegen-markdown-lexer' })
     worker = nextWorker
     workerReadyTimeout = setTimeout(failWorker, WORKER_TIMEOUT_MS)
     nextWorker.onmessage = ({ data }: MessageEvent<MarkdownLexerResponse>) => {

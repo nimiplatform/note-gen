@@ -1,4 +1,4 @@
-import type { Store } from '@tauri-apps/plugin-store'
+import type { Store } from '@/lib/nimi/preferences'
 import { SYNC_PLATFORMS, type SyncPlatform, type CloudFolderConfig } from '@/types/sync'
 import { sanitizeSyncErrorMessage } from './remote-file'
 

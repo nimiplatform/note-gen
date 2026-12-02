@@ -1,0 +1,144 @@
+app_id: io.github.nimiplatform.note-gen
+public_slug: note-gen
+display_name: NoteGen
+version: 0.40.1
+profile: standalone
+manifest_role: submitted-input
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:3456
+    host_source_directory: src-electron
+  web:
+    origin: https://127.0.0.1:4486
+    redirect_uri: https://127.0.0.1:4486/
+    client_id: io.github.nimiplatform.note-gen.web.dev
+    realm_environment_id: production
+    realm_url: https://realm.nimi.ai
+    official_web_url: https://nimi.ai
+    command: pnpm run dev:web-renderer
+    local:
+      origin: https://127.0.0.1:4486
+      redirect_uri: https://127.0.0.1:4486/
+      client_id: io.github.nimiplatform.note-gen.web.dev
+app_access:
+  - runtime.consume
+  - integration.provide
+  - integration.consume
+capability_contract_refs:
+  - text.generate
+  - text.embed
+  - text.rerank
+  - audio.transcribe
+  - audio.synthesize
+required_standardized_feature_refs: []
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: NoteGen workspace selected by the user
+      purpose: Markdown notes and attachments retained on the user's PC
+      expected_size_band: Depends on the number of notes and attached media
+metadata:
+  summary: Capture ideas, edit Markdown notes and search your personal knowledge base.
+  icon: src-tauri/icons/icon.png
+  author: codexu and NoteGen contributors
+  homepage_url: https://github.com/nimiplatform/note-gen
+  support_url: https://github.com/nimiplatform/note-gen/issues
+  release_notes: RELEASE_NOTES.md
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: research-learning
+    secondary_genres: [creative-studio]
+    tag_ids: [notes, editing, local-first, translation]
+    brand:
+      accent_color: '#566957'
+      surface_tone: light
+    locales:
+      en:
+        display_name: NoteGen
+        tagline: Capture first. Organize later.
+        summary: Collect ideas in a Markdown workspace and choose models for writing, knowledge search and speech.
+        highlights:
+          - id: markdown-workspace
+            title: Your note workspace
+            description: Open notes, quick records and the editor from a single workspace.
+            showcase_id: workspace
+          - id: model-settings
+            title: Choose a model for each task
+            description: Configure text generation, embeddings, document reranking, transcription and speech in one place.
+            showcase_id: models
+      zh:
+        display_name: NoteGen
+        tagline: 先记录，再整理。
+        summary: 在 Markdown 工作区收集想法，为写作、知识检索和语音任务选择模型。
+        introduction_file: NIMI_APP.zh.md
+        highlights:
+          - id: markdown-workspace
+            title: 笔记工作区
+            description: 从同一工作区打开笔记、快速记录与编辑器。
+            showcase_id: workspace
+          - id: model-settings
+            title: 按任务选择模型
+            description: 集中配置文本生成、向量嵌入、文档重排序、语音转写和语音合成。
+            showcase_id: models
+    media:
+      icon:
+        default: src-tauri/icons/icon.png
+        alt: { en: NoteGen logo, zh: NoteGen 标志 }
+      capsule_wide:
+        default: assets/storefront/capsule.webp
+        locales: { zh: assets/storefront/capsule-zh.webp }
+        alt: { en: NoteGen mark on a notebook cover, zh: 笔记本封面上的 NoteGen 标志 }
+      hero_banner:
+        default: assets/storefront/hero.webp
+        locales: { zh: assets/storefront/hero-zh.webp }
+        focal_point: { x: 0.78, y: 0.52 }
+        alt: { en: A lined sheet and a notebook with the NoteGen mark, zh: 横线纸与印有 NoteGen 标志的笔记本 }
+      showcase:
+        - id: workspace
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: false
+          default: assets/storefront/workspace.webp
+          locales: { zh: assets/storefront/workspace-zh.webp }
+          title: { en: The note workspace, zh: 笔记工作区 }
+          caption: { en: The desktop welcome screen provides entry points for notes and quick records., zh: 桌面版欢迎页提供创建笔记和快速记录的入口。 }
+          alt: { en: NoteGen desktop workspace and welcome screen, zh: NoteGen 桌面工作区和欢迎页实拍 }
+        - id: models
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: false
+          default: assets/storefront/model-settings.webp
+          locales: { zh: assets/storefront/model-settings-zh.webp }
+          title: { en: Model settings, zh: 模型设置 }
+          caption: { en: A local text model is selected. The other tasks can be configured independently., zh: 实际界面已选择本机文本模型，其余任务可分别配置。 }
+          alt: { en: NoteGen model settings with one configured capability, zh: NoteGen 模型设置中已配置一个文本生成模型 }
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: absent
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: audio
+        exposure: in-app-only
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: not-applicable
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: true
+    telemetry: [usage-analytics]
+    third_party_account: optional
+    user_content_sharing: private
+    commercial_features: [purchase]
+    sensitive_data_categories: []
+  high_impact_decision_uses: []

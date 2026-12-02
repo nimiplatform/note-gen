@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import type { AiConfig } from '@/app/core/setting/config'
 import { agentDebugLog } from '@/lib/agent/debug-log'
 

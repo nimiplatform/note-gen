@@ -1,7 +1,8 @@
+import { createToolPages } from './tool-pages'
 import { buildEditorTextEdits, EDITOR_EDIT_SKIPPED, EditorEditSkipped } from './editor-adapter'
 import type OpenAI from 'openai'
 import { takeToolDisplayTitle } from './tool-display'
-import { createAssistantToolCallMessage, createChatCompletionStreamWithToolChoiceFallback, createOpenAIClient, getAISettings, getChatTokenLimitParams, getSystemPromptContent, handleAIError, validateAIService, withFastAiRequestOptions } from '@/lib/ai/utils'
+import { createAssistantToolCallMessage, createChatCompletionStreamWithToolChoiceFallback, createOpenAIClient, getAISettings, getChatTokenLimitParams, getSystemPromptContent, handleAIError, hasTextConfiguration, withFastAiRequestOptions } from '@/lib/ai/utils'
 import { estimateTokens } from '@/lib/ai/token-counter'
 import { AgentContextManager } from './context-manager'
 import { agentEventBus } from './event-bus'
@@ -796,8 +797,8 @@ export class AgentRuntime {
 
     // A supplied turn snapshot must outlive changes to the global model picker.
     const aiConfig = input.aiConfig ?? await getAISettings()
-    const validatedBaseURL = await validateAIService(aiConfig?.baseURL)
-    if (!aiConfig || validatedBaseURL === null) {
+    const configured = hasTextConfiguration(aiConfig)
+    if (!aiConfig || !configured) {
       agentDebugLog('ai_service_invalid', { runId })
       return {
         runId,
@@ -835,7 +836,9 @@ export class AgentRuntime {
         && (aiConfig.enableWebSearch === true || tool.category !== 'web')
         && (!input.activeEditorOnly || tool.category === 'editor' || tool.name === 'render_response')
       )
+    const toolPages = createToolPages()
     const toolMap = new Map(allTools.map((tool) => [tool.name, tool]))
+    toolMap.set(toolPages.switchPage.name, toolPages.switchPage)
     let tools = selectToolsForContext(context, allTools, input.permissionMode)
     const customSystemPrompt = await getSystemPromptContent()
     let memoryContext = input.useMemories === false
@@ -1452,7 +1455,7 @@ export class AgentRuntime {
         activeModelStreamedTokenCount = 0
         callbacks.onTrace?.(modelTrace)
 
-        const offeredTools = forceFinalResponseReason ? [] : tools.filter((tool) => {
+        const offeredTools = forceFinalResponseReason ? [] : toolPages.offer(tools.filter((tool) => {
           if (tool.name === 'web_search' && !webSearchBudget.canSearch) {
             return false
           }
@@ -1463,7 +1466,7 @@ export class AgentRuntime {
             return false
           }
           return true
-        })
+        }))
         const offeredToolNames = new Set(offeredTools.map((tool) => tool.name))
         const openAITools = agentToolRegistry.toOpenAITools(offeredTools, loadedSkillIds)
         const requestMessages = this.contextManager.prepareMessages([

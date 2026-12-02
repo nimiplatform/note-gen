@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 const pendingSetupKey = 'selfHostedConnectionReviewProfileId'
 

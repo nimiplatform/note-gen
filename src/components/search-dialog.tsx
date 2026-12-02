@@ -18,7 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { File, FolderTree, NotebookPen, Palette, SearchX, Tags } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import useArticleStore, {
   beginDeferredFileActivation,
   isDeferredFileActivationCurrent,

@@ -4,7 +4,8 @@ import { isWikiFolderPath } from '@/lib/wiki/path'
 import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger, ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent } from "@/components/ui/enhanced-context-menu";
 import { Input } from "@/components/ui/input";
 import useArticleStore, { beginDeferredFileActivation, DirTree } from "@/stores/article";
-import { BaseDirectory, exists, mkdir, rename } from "@tauri-apps/plugin-fs";
+import { BaseDirectory, rename } from '@tauri-apps/plugin-fs'
+import { exists, mkdir } from '@/lib/nimi/workspace-files';
 import { moveSelfHostedWorkspacePath } from '@/lib/self-hosted-sync/files'
 import { withWorkspacePathMove } from '@/lib/sync/workspace-path-moves'
 import { Folder, FolderOpen, Database, PackageOpen, Sparkles } from "lucide-react"
@@ -42,7 +43,7 @@ import {
   setFileManagerDragData,
 } from '../file-dnd'
 import { debugSyncPath } from "@/lib/sync/remote-file";
-import { appDataDir, join } from '@tauri-apps/api/path'
+import { appDataDir, join } from '@/lib/nimi/workspace-files'
 import { openPath } from '@tauri-apps/plugin-opener'
 import { BatchSelectionContextMenu } from "../batch-selection-context-menu";
 import { getTopLevelSelectionEntries, toFileSelectionEntry, type FileSelectionEntry } from "../file-selection";

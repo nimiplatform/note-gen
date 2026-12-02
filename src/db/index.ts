@@ -1,6 +1,7 @@
 
-import Database, { type QueryResult } from '@tauri-apps/plugin-sql'
-import { invoke } from '@tauri-apps/api/core'
+import type { QueryResult } from '@tauri-apps/plugin-sql'
+import { NoteDatabase as Database } from './desktop-database'
+import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
 
 export interface RecordStatement {
   sql: string
@@ -10,7 +11,7 @@ export interface RecordStatement {
 
 export async function executeRecordTransaction(statements: RecordStatement[]) {
   await getDb()
-  await invoke('execute_record_transaction', { statements })
+  await invokeShell('notegen.database.transaction', { statements })
 }
 
 let database: Database | null = null
@@ -18,10 +19,10 @@ let databaseLoading: Promise<Database> | null = null
 
 async function loadDatabase(): Promise<Database> {
   if (typeof window === 'undefined') {
-    throw new Error('The local database is only available in the Tauri client runtime')
+    throw new Error('The local database is only available in the NoteGen client')
   }
 
-  const nextDatabase = await Database.load('sqlite:note.db')
+  const nextDatabase = new Database()
 
   // Core schema migrations must finish before callers receive the connection.
   // Altering the table later can invalidate SQLx's cached `select *` metadata on
@@ -125,10 +126,10 @@ export const db = {
   async select<T>(query: string, bindValues?: unknown[]): Promise<T> {
     return (await getDb()).select<T>(query, bindValues)
   },
-  async close(databaseName?: string): Promise<boolean> {
+  async close(): Promise<boolean> {
     const activeDatabase = await getDb()
     try {
-      return await activeDatabase.close(databaseName)
+      return await activeDatabase.close()
     } finally {
       database = null
       databaseLoading = null
@@ -142,7 +143,6 @@ let databaseInitialization: Promise<void> | null = null
 async function initializeAllDatabases() {
   // 引入各数据库初始化函数
   const { initChatsDb } = await import('./chats');
-  const { initMarksDb } = await import('./marks');
   const { initNotesDb } = await import('./notes');
   const { initTagsDb } = await import('./tags');
   const { initVectorDb } = await import('./vector');
@@ -163,7 +163,6 @@ async function initializeAllDatabases() {
   await initConversationCompactionsDb();
   await initConversationSyncStateDb();
   await initImageAnalysisCacheDb();
-  await initMarksDb();
   await initNotesDb();
   await initTagsDb();
   await initVectorDb();
@@ -178,7 +177,7 @@ async function initializeAllDatabases() {
   const { bootstrapStructuredKnowledgeRegistry } = await import('@/lib/knowledge-index');
   await bootstrapStructuredKnowledgeRegistry();
 
-  const { Store } = await import('@tauri-apps/plugin-store')
+  const { Store } = await import('@/lib/nimi/preferences')
   const store = await Store.load('store.json')
   if (await store.get<boolean>('conversationSyncInitialized') === undefined) {
     await store.set('conversationSyncInitialized', true)

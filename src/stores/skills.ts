@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import type { SkillMetadata, SkillContent, SkillExecutionRecord } from '@/lib/skills/types'
 import { skillManager } from '@/lib/skills/manager'
 import { uninstallSkill } from '@/lib/skills/uninstall'

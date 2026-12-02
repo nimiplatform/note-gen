@@ -1,16 +1,17 @@
+import { loadWebSearchSettings } from '@/lib/web-search/settings'
+import { createNoteGenChatClient } from '@/lib/nimi/chat'
+import { requireNoteGenScope } from '@/lib/nimi/session'
 import { toast } from "@/hooks/use-toast";
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import type OpenAI from 'openai';
 import { AiConfig } from "@/app/core/setting/config";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { platform } from "@tauri-apps/plugin-os";
-import { createTauriOpenAIClient, normalizeReasoningEffort, type OpenAICompatibleClient } from "./tauri-client";
+import type { OpenAICompatibleClient } from '@/lib/nimi/chat-types';
 import {
   AGENT_CORE_PROMPT_VERSION,
   isManagedAgentSystemPrompt,
 } from './system-prompt';
-import { loadWebSearchSettings } from '@/lib/web-search/settings';
-import { isBuiltInOpenAIProvider, isMainlandChinaAppStore } from './storefront-policy';
 import { createTranslator, type AbstractIntlMessages } from 'next-intl';
 import { DEFAULT_LOCALE, LANGUAGE_STORAGE_KEY, loadMessagesWithFallback, normalizeLocale } from '@/i18n/config';
 import fallbackCommonMessages from '../../../messages/common/zh.json';
@@ -61,104 +62,28 @@ export async function getSystemPromptContent(): Promise<string> {
 /**
  * 获取AI设置
  */
-export async function getAISettings(modelType?: string): Promise<AiConfig | undefined> {
-  const store = await Store.load('store.json')
-  const modelId = await store.get(modelType || 'primaryModel')
-
-  return typeof modelId === 'string'
-    ? getAISettingsByModelId(modelId, store)
-    : undefined
+export async function getAISettings(slot = 'primaryModel'): Promise<AiConfig | undefined> {
+  const preferences = await Store.load('nimi-model-slots.json')
+  return readTextConfiguration(await preferences.get<string>(slot))
 }
 
-/**
- * Resolve a concrete model without reading the mutable primaryModel setting.
- * Agent turns use this to keep every model call in one run on the same model.
- */
-export async function getAISettingsByModelId(
-  modelId: string,
-  loadedStore?: Store
-): Promise<AiConfig | undefined> {
-  const store = loadedStore ?? await Store.load('store.json')
-  const aiConfigs = await store.get<AiConfig[]>('aiModelList')
+export async function getAISettingsByModelId(modelId: string): Promise<AiConfig | undefined> {
+  return readTextConfiguration(modelId)
+}
 
-  if (!modelId || !aiConfigs) {
-    return undefined
-  }
-  const webSearchSettings = await loadWebSearchSettings(store, { aiConfigs, modelId })
-  const hideBuiltInOpenAI = await isMainlandChinaAppStore()
-
-  // 在新的数据结构中，需要找到包含指定模型ID的配置
-  for (const config of aiConfigs) {
-    if (hideBuiltInOpenAI && isBuiltInOpenAIProvider(config)) {
-      continue
-    }
-
-    // 检查新的 models 数组结构
-    if (config.models && config.models.length > 0) {
-      // 首先尝试直接匹配模型ID
-      let targetModel = config.models.find(model => model.id === modelId)
-
-      // 如果没找到，尝试匹配组合键格式 ${config.key}-${model.id}
-      if (!targetModel && typeof modelId === 'string' && modelId.includes('-')) {
-        const expectedPrefix = `${config.key}-`
-        if (modelId.startsWith(expectedPrefix)) {
-          const originalModelId = modelId.substring(expectedPrefix.length)
-          targetModel = config.models.find(model => model.id === originalModelId)
-        }
-      }
-
-      if (targetModel) {
-        const result = {
-          ...config,
-          model: targetModel.model,
-          modelType: targetModel.modelType,
-          temperature: targetModel.temperature,
-          topP: targetModel.topP,
-          voice: targetModel.voice,
-          enableStream: targetModel.enableStream,
-          maxTokens: targetModel.maxTokens,
-          contextWindow: targetModel.contextWindow,
-          tokenLimitParam: targetModel.tokenLimitParam,
-          reasoningEffort: undefined,
-          enableWebSearch: webSearchSettings.nativeEnabled
-            || webSearchSettings.thirdPartyEnabled
-            || webSearchSettings.basicEnabled,
-          enableNativeWebSearch: webSearchSettings.nativeEnabled,
-          enableThirdPartyWebSearch: webSearchSettings.thirdPartyEnabled,
-          enableBasicWebSearch: webSearchSettings.basicEnabled,
-          webSearchProvider: webSearchSettings.provider,
-          webSearchApiKey: webSearchSettings.provider === 'auto'
-            ? undefined
-            : webSearchSettings.apiKeys[webSearchSettings.provider],
-          webSearchApiKeys: webSearchSettings.apiKeys,
-          webSearchProviderOrder: webSearchSettings.providerOrder,
-        }
-        return result
-      }
-    } else {
-      // 向后兼容：处理旧的单模型结构
-      if (config.key === modelId) {
-        return {
-          ...config,
-          reasoningEffort: undefined,
-          enableWebSearch: webSearchSettings.nativeEnabled
-            || webSearchSettings.thirdPartyEnabled
-            || webSearchSettings.basicEnabled,
-          enableNativeWebSearch: webSearchSettings.nativeEnabled,
-          enableThirdPartyWebSearch: webSearchSettings.thirdPartyEnabled,
-          enableBasicWebSearch: webSearchSettings.basicEnabled,
-          webSearchProvider: webSearchSettings.provider,
-          webSearchApiKey: webSearchSettings.provider === 'auto'
-            ? undefined
-            : webSearchSettings.apiKeys[webSearchSettings.provider],
-          webSearchApiKeys: webSearchSettings.apiKeys,
-          webSearchProviderOrder: webSearchSettings.providerOrder,
-        }
-      }
-    }
-  }
-
-  return undefined
+async function readTextConfiguration(configRef?: string): Promise<AiConfig | undefined> {
+  const scope = requireNoteGenScope()
+  const snapshot = await scope.client.aiConfig.get(configRef ? { configRef } : undefined)
+  scope.signal.throwIfAborted()
+  const selection = snapshot.effectiveSelections.find(item => item.capabilityContract === 'text.generate')
+  if (!snapshot.record || selection?.state !== 'ready') return undefined
+  const search = await loadWebSearchSettings()
+  scope.signal.throwIfAborted()
+  return { enableWebSearch: search.basicEnabled || search.thirdPartyEnabled,
+    enableBasicWebSearch: search.basicEnabled, enableThirdPartyWebSearch: search.thirdPartyEnabled,
+    webSearchProviderOrder: search.providerOrder, webSearchApiKeys: search.apiKeys, webSearchProvider: search.provider,
+    nimiReasoning: selection.reasoningInput, key: snapshot.record.configRef, title: snapshot.record.name, model: snapshot.record.name, enableStream: true,
+    contextWindow: selection.contextWindowTokens, nimiConfigRevision: snapshot.record.revision }
 }
 
 export async function getEditorAISettings(): Promise<AiConfig | undefined> {
@@ -178,16 +103,10 @@ export function getChatTokenLimitParams(
 /**
  * 检查AI服务配置是否有效
  */
-export async function validateAIService(baseURL: string | undefined): Promise<string | null> {
-  if (!baseURL) {
-    toast({
-      title: 'AI 错误',
-      description: '请先设置 AI 地址',
-      variant: 'destructive',
-    })
-    return null
-  }
-  return baseURL
+export function hasTextConfiguration(config: AiConfig | undefined): boolean {
+  if (config) return true
+  toast({ title: 'AI', description: '请在 NoteGen 的 Nimi 模型设置中配置文本生成。', variant: 'destructive' })
+  return false
 }
 
 /**
@@ -398,48 +317,10 @@ export async function prepareMessages(
 /**
  * 创建OpenAI客户端，适用于所有AI类型
  */
-export async function createOpenAIClient(AiConfig?: AiConfig): Promise<OpenAICompatibleClient> {
-  const store = await Store.load('store.json')
-
-  if (AiConfig) {
-    return createTauriOpenAIClient(AiConfig)
-  }
-
-  const baseURL = await store.get<string>('baseURL')
-  const apiKey = await store.get<string>('apiKey')
-
-  return createTauriOpenAIClient({
-    key: 'runtime',
-    title: 'Runtime',
-    baseURL,
-    apiKey,
-  })
-}
-
-function getAIRequestErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  if (typeof error === 'string') return error
-
-  try {
-    return JSON.stringify(error)
-  } catch {
-    return String(error)
-  }
-}
-
-export function isUnsupportedToolChoiceError(error: unknown): boolean {
-  const message = getAIRequestErrorMessage(error)
-  return /tool[_\s-]?choice/i.test(message)
-    && /不支持|不存在|not\s+support|unsupported|unknown\s+(?:parameter|field)|invalid\s+(?:parameter|field)|does\s+not\s+exist\s+in\s+tools|not\s+found\s+in\s+tools|not\s+available/i.test(message)
-}
-
-function isRejectedSamplingParameterError(error: unknown, parameter: 'temperature' | 'top_p') {
-  const message = getAIRequestErrorMessage(error)
-  if (!new RegExp(parameter.replace('_', '[_\\s-]?'), 'i').test(message)) {
-    return false
-  }
-
-  return /不支持|不允许|无效|固定|必须|取值|范围|not\s+support|unsupported|unknown\s+(?:parameter|field)|\binvalid\b|must\s+be|only\s+support|fixed\s+(?:value|to)|range/i.test(message)
+export async function createOpenAIClient(config?: AiConfig): Promise<OpenAICompatibleClient> {
+  return createNoteGenChatClient(config?.reasoningEffort, config?.nimiConfigRevision
+    ? { configRef: config.key, expectedRevision: config.nimiConfigRevision }
+    : undefined)
 }
 
 type ReasoningAssistantToolCallMessage = OpenAI.Chat.ChatCompletionAssistantMessageParam & {
@@ -466,154 +347,31 @@ export function createAssistantToolCallMessage(
   }
 }
 
-function getCompatibleRequestFallback(
-  params: OpenAI.Chat.ChatCompletionCreateParamsStreaming,
-  error: unknown
-): OpenAI.Chat.ChatCompletionCreateParamsStreaming | null {
-  const fallbackParams = { ...params }
-  let changed = false
-
-  if (params.tool_choice !== undefined && isUnsupportedToolChoiceError(error)) {
-    delete fallbackParams.tool_choice
-    changed = true
-  }
-  if (params.temperature !== undefined && isRejectedSamplingParameterError(error, 'temperature')) {
-    delete fallbackParams.temperature
-    changed = true
-  }
-  if (params.top_p !== undefined && isRejectedSamplingParameterError(error, 'top_p')) {
-    delete fallbackParams.top_p
-    changed = true
-  }
-
-  return changed ? fallbackParams : null
-}
-
-async function createCompatibleChatCompletionStream(
-  client: OpenAICompatibleClient,
-  initialParams: OpenAI.Chat.ChatCompletionCreateParamsStreaming,
-  options?: { signal?: AbortSignal }
-): Promise<AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>> {
-  let params = initialParams
-
-  while (true) {
-    try {
-      const stream = await client.chat.completions.create(params, options)
-      return (async function* () {
-        let receivedChunk = false
-
-        try {
-          for await (const chunk of stream) {
-            receivedChunk = true
-            yield chunk
-          }
-        } catch (error) {
-          if (receivedChunk) {
-            throw error
-          }
-
-          const fallbackParams = getCompatibleRequestFallback(params, error)
-          if (!fallbackParams) {
-            throw error
-          }
-
-          const fallbackStream = await createCompatibleChatCompletionStream(
-            client,
-            fallbackParams,
-            options
-          )
-          for await (const chunk of fallbackStream) {
-            yield chunk
-          }
-        }
-      })()
-    } catch (error) {
-      const fallbackParams = getCompatibleRequestFallback(params, error)
-      if (!fallbackParams) {
-        throw error
-      }
-      params = fallbackParams
-    }
-  }
-}
-
-/**
- * OpenAI 兼容服务对可选参数的支持并不完全一致。服务端明确拒绝
- * tool_choice 或采样参数时，保留工具定义并仅省略被拒绝的字段重试。
- */
 export async function createChatCompletionStreamWithToolChoiceFallback(
   client: OpenAICompatibleClient,
   params: OpenAI.Chat.ChatCompletionCreateParamsStreaming,
   options?: { signal?: AbortSignal }
 ): Promise<AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>> {
-  return createCompatibleChatCompletionStream(client, params, options)
+  return client.chat.completions.create(params, options)
 }
 
-function supportsEnableThinkingSwitch(aiConfig?: AiConfig): boolean {
-  const model = aiConfig?.model?.toLowerCase() || ''
-  const baseURL = aiConfig?.baseURL?.toLowerCase() || ''
-
-  if (!model) {
-    return false
-  }
-
-  if (model.includes('qwen3') || model.includes('qwq')) {
-    return true
-  }
-
-  const isQwenProvider =
-    baseURL.includes('dashscope') ||
-    baseURL.includes('aliyuncs') ||
-    baseURL.includes('siliconflow') ||
-    baseURL.includes('notegen')
-
-  return isQwenProvider && model.includes('qwen')
-}
-
-function requiresDashScopeGlmToolStream(
-  params: OpenAI.Chat.ChatCompletionCreateParams,
-  aiConfig?: AiConfig
-) {
-  const model = aiConfig?.model?.toLowerCase() || ''
-  const baseURL = aiConfig?.baseURL?.toLowerCase() || ''
-  const isDashScope = baseURL.includes('dashscope') || baseURL.includes('aliyuncs')
-
-  return isDashScope
-    && model.startsWith('glm-')
-    && params.stream === true
-    && Array.isArray(params.tools)
-    && params.tools.length > 0
+function applyTextParameters<T extends OpenAI.Chat.ChatCompletionCreateParams>(params: T, config?: AiConfig): T {
+  if (params.max_completion_tokens != null || params.max_tokens != null) return params
+  return { ...getChatTokenLimitParams(config), ...params }
 }
 
 export function withProviderCompatibleSampling<const T extends OpenAI.Chat.ChatCompletionCreateParams>(
   params: T,
   aiConfig?: AiConfig
 ): T {
-  const model = aiConfig?.model?.toLowerCase() || ''
-  if (!/kimi-k2\.(?:5|6)(?:$|[-/])/.test(model)) {
-    return params
-  }
-
-  const compatibleParams = { ...params }
-  delete compatibleParams.temperature
-  delete compatibleParams.top_p
-  return compatibleParams
+  return applyTextParameters(params, aiConfig)
 }
 
 export function withFastAiRequestOptions<const T extends OpenAI.Chat.ChatCompletionCreateParams>(
   params: T,
   aiConfig?: AiConfig
 ): T {
-  const hasTaskTokenLimit = params.max_completion_tokens != null || params.max_tokens != null
-  const tokenLimitParams = hasTaskTokenLimit ? {} : getChatTokenLimitParams(aiConfig)
-  const compatibleParams = withProviderCompatibleSampling(params, aiConfig)
-
-  return {
-    ...tokenLimitParams,
-    ...compatibleParams,
-    ...(!normalizeReasoningEffort(aiConfig?.reasoningEffort) && supportsEnableThinkingSwitch(aiConfig) ? { enable_thinking: false } : {}),
-    ...(requiresDashScopeGlmToolStream(compatibleParams, aiConfig) ? { tool_stream: true } : {}),
-  } as T
+  return applyTextParameters(params, aiConfig)
 }
 
 export function withEditorFastAiRequestOptions<const T extends OpenAI.Chat.ChatCompletionCreateParams>(

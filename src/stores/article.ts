@@ -16,9 +16,10 @@ import { sanitizeFilePath, hasInvalidFileNameChars } from '@/lib/sync/filename-u
 import type { EditorViewMode } from '@/lib/editor-layout-styles'
 import { getCurrentFolder, computedParentPath } from '@/lib/path'
 import useVectorStore from './vector'
-import { join, appDataDir } from '@tauri-apps/api/path'
-import { BaseDirectory, DirEntry, exists, mkdir, readDir, readTextFile, writeTextFile, stat } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { join, appDataDir } from '@/lib/nimi/workspace-files'
+import { BaseDirectory, DirEntry, stat } from '@tauri-apps/plugin-fs'
+import { exists, mkdir, readDir, readTextFile, writeTextFile } from '@/lib/nimi/workspace-files'
+import { Store } from '@/lib/nimi/preferences'
 import { cloneDeep, uniq } from 'lodash-es'
 import { create } from 'zustand'
 import {

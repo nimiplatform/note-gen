@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getNoteGenLimitedUsage, NOTEGEN_LIMITED_STORE, NOTEGEN_LIMITED_USAGE_KEY } from '@/lib/ai/sponsored-model-limits'
 import { getNoteGenModelPolicy, loadNoteGenModelPolicy, NOTEGEN_POLICY_CHANGED } from '@/lib/ai/notegen-model-policy'
 import { useTranslations } from 'next-intl'

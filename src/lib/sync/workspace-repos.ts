@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getGiteaConnection } from './gitea-connection'
 
 export const SYNC_REPO_PLATFORMS = ['github', 'gitee', 'gitlab', 'gitea'] as const

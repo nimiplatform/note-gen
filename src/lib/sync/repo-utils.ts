@@ -1,5 +1,5 @@
 import { RepoNames } from './github.types'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getWorkspaceSyncRepos } from './workspace-repos'
 
 /**

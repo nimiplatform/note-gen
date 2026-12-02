@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 export type RagAgentStrategy = 'fast' | 'balanced' | 'deep'
 

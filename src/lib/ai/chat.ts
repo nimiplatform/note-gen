@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { getAISettings, validateAIService, prepareMessages, createOpenAIClient, createAssistantToolCallMessage, createChatCompletionStreamWithToolChoiceFallback, getChatTokenLimitParams, handleAIError, convertImageToBase64, withFastAiRequestOptions, withProviderCompatibleSampling } from './utils';
+import { getAISettings, hasTextConfiguration, prepareMessages, createOpenAIClient, createAssistantToolCallMessage, createChatCompletionStreamWithToolChoiceFallback, getChatTokenLimitParams, handleAIError, convertImageToBase64, withFastAiRequestOptions, withProviderCompatibleSampling } from './utils';
 
 interface StreamingChatToolCall {
   id: string
@@ -49,7 +49,7 @@ export async function fetchAi(
     const aiConfig = await getAISettings(modelType)
 
     // 验证AI服务
-    if (await validateAIService(aiConfig?.baseURL) === null) return ''
+    if (!hasTextConfiguration(aiConfig)) return ''
 
     // 准备消息
     const prepared = await prepareMessages(text, messages)
@@ -101,8 +101,8 @@ export async function fetchAiStream(
     const aiConfig = await getAISettings()
 
     // 验证AI服务
-    const validatedBaseURL = await validateAIService(aiConfig?.baseURL)
-    if (validatedBaseURL === null) {
+    const configured = hasTextConfiguration(aiConfig)
+    if (!configured) {
       return ''
     }
 
@@ -483,7 +483,7 @@ export async function fetchAiStreamToken(text: string, onUpdate: (content: strin
     const aiConfig = await getAISettings()
     
     // 验证AI服务
-    if (await validateAIService(aiConfig?.baseURL) === null) return ''
+    if (!hasTextConfiguration(aiConfig)) return ''
     
     // 准备消息
     const { messages } = await prepareMessages(text)

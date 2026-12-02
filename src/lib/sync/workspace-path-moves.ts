@@ -1,6 +1,6 @@
 import { exists, lstat, readFile } from '@tauri-apps/plugin-fs'
 import { invoke } from '@tauri-apps/api/core'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { assertSyncableWorkspaceFile } from '@/config/sync-exclusions'
 import emitter from '@/lib/emitter'
 import { getCurrentEditorWorkspaceRoot, markEditorPathTreeMutation } from '@/lib/editor-deactivation'

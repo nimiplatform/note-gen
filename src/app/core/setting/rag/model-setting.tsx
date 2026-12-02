@@ -5,7 +5,7 @@ import { ChartScatter, ListOrdered } from "lucide-react";
 import { Badge } from '@/components/ui/badge';
 import useVectorStore from '@/stores/vector';
 import useRagSettingsStore from '@/stores/ragSettings';
-import { Store } from '@tauri-apps/plugin-store';
+import { Store } from '@/lib/nimi/preferences';
 import { useEffect, useState } from 'react';
 
 export function ModelSetting({ kind }: { kind?: 'embedding' | 'reranking' } = {}) {

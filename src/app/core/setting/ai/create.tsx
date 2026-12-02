@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Plus } from "lucide-react"
-import { Store } from "@tauri-apps/plugin-store"
+import { Store } from "@/lib/nimi/preferences"
 import { v4 } from "uuid"
 
 import { Button } from "@/components/ui/button"

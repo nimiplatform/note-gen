@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { mergeSyncData, shouldExcludeFromSync } from '@/config/sync-exclusions'
 import { executeRecordTransaction, getDb, type RecordStatement } from '@/db'
 import { recordTagIds } from '@/lib/record-tags'

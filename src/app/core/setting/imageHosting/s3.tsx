@@ -8,7 +8,7 @@ import { Eye, EyeOff, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import useImageStore from '@/stores/imageHosting';
 import { SyncStateEnum } from '@/lib/sync/github.types';
 import { testS3Connection } from '@/lib/imageHosting/s3';
-import { Store } from '@tauri-apps/plugin-store';
+import { Store } from '@/lib/nimi/preferences';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import {

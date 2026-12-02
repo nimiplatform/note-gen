@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getWikiMeta, setWikiMeta } from '@/db/wiki'
 import type { WikiContext, WikiSettings } from '@/types/wiki'
 import { getLegacyWikiContextId, getWikiContext } from './context'

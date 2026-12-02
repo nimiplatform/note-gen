@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import useSettingStore from '@/stores/setting'
 import type { SyncPlatform } from '@/types/sync'
 import { syncContentBytes } from './file-content'

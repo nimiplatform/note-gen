@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getGiteaConnection, getGiteaEndpoint } from './gitea-connection'
 import { getSyncMetadataKey } from './sync-context'
 import { syncStaleError } from './sync-stale-error'

@@ -1,7 +1,6 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod ai;
 mod analytics;
 mod article_search;
 #[cfg(target_os = "android")]
@@ -50,10 +49,6 @@ mod window;
 #[cfg(target_os = "windows")]
 mod windows_installer;
 
-use ai::{
-    ai_binary_request, ai_chat_completion_stream, ai_json_request, ai_multipart_request,
-    cancel_ai_request, AiRequestManager,
-};
 use backup::{export_app_data, import_app_data, import_app_data_from_file};
 use backup_manager::{create_managed_backup, list_managed_backups, restore_managed_backup};
 use cloud_folder_sync::{
@@ -158,7 +153,6 @@ fn main() {
         .manage(file_open::PendingOpenFiles::default())
         .manage(McpServerManager::new())
         .manage(RuntimeInstallManager::new())
-        .manage(AiRequestManager::new())
         .manage(SkillProcessManager::default())
         .manage(RemoteSkillManager::default())
         .manage(PluginManager::default())
@@ -306,11 +300,6 @@ fn main() {
             document_parser::parse_document,
             list_system_fonts,
             analytics::track_analytics_event,
-            ai_json_request,
-            ai_binary_request,
-            ai_multipart_request,
-            ai_chat_completion_stream,
-            cancel_ai_request,
             update_tray_record_toolbar_config,
             list_ocr_providers,
             run_ocr_provider,

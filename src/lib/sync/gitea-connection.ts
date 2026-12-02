@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { GITEA_INSTANCES, GiteaInstanceType } from './gitea.types'
 
 const connectionKey = 'giteaConnection'

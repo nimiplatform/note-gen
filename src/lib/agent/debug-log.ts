@@ -34,7 +34,7 @@ function scheduleDebugLogSave() {
     persistTimer = undefined
     const entries = [...(window.__NOTEGEN_AGENT_DEBUG_LOGS__ || [])]
     persistQueue = persistQueue.then(async () => {
-      const { Store } = await import('@tauri-apps/plugin-store')
+      const { Store } = await import('@/lib/nimi/preferences')
       const store = await Store.load('agent_debug_logs.json', { autoSave: false })
       await store.set('entries', entries)
       await store.save()

@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Eye, EyeOff, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { testWebDAVConnection } from '@/lib/sync/webdav';
 import { WebDAVConfig } from '@/types/sync';
-import { Store } from '@tauri-apps/plugin-store';
+import { Store } from '@/lib/nimi/preferences';
 import useSyncStore from '@/stores/sync';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';

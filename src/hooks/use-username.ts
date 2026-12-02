@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import useSyncStore from "@/stores/sync"
 import useSettingStore from "@/stores/setting"
-import { Store } from "@tauri-apps/plugin-store"
+import { Store } from "@/lib/nimi/preferences"
 
 // 获取当前主要备份方式的用户名，以确保配置正确
 function useUsername() {

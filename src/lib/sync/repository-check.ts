@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import type useSettingStore from '@/stores/setting'
 
 import { RepoNames, SyncStateEnum, type GithubRepoInfo, type UserInfo } from './github.types'

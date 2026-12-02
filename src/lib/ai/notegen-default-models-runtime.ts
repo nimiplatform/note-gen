@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 import type { AiConfig, ModelConfig, ModelType } from '@/app/core/setting/config'
 import { fetchConfigCenterConfig } from '@/lib/config-center/client'

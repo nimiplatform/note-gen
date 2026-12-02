@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import useSettingStore from '@/stores/setting'
 import useChatStore from '@/stores/chat'
-import { getReasoningEfforts, normalizeReasoningEffort, REASONING_EFFORTS } from '@/lib/ai/tauri-client'
+import { getReasoningEfforts, normalizeReasoningEffort, REASONING_EFFORTS } from '@/lib/nimi/chat-types'
 import { applyChatReasoningOverride, getReasoningModelKey } from '@/lib/ai/chat-reasoning'
 import { collectGroupedChatModels } from './model-selection'
 

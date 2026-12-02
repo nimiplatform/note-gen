@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { Input } from "@/components/ui/input";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import useImageStore from "@/stores/imageHosting";
 import { checkPicgoState, type PicgoImageHostingSetting } from "@/lib/imageHosting/picgo";
 import { CheckCircle, LoaderCircle, XCircle } from "lucide-react";

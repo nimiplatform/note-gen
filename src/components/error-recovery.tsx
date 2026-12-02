@@ -15,7 +15,7 @@ import {
   RotateCcwIcon,
   Trash2Icon,
 } from 'lucide-react'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { appConfigDir, appDataDir, join } from '@tauri-apps/api/path'

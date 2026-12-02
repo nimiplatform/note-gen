@@ -3,7 +3,7 @@
 import type { RemoteWriteCondition } from './write-condition'
 import { normalizeMemorySyncRecord } from '@/lib/memory/sync-record'
 
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getGiteaConnection } from './gitea-connection'
 import emitter from '@/lib/emitter'
 import { decodeBase64ToString, getRemoteFileContent, parseSyncJson, syncDataError } from '@/lib/sync/remote-file'

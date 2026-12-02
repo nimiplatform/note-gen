@@ -1,5 +1,5 @@
 import { getVersion } from '@tauri-apps/api/app'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import {
   getAllVectorDocuments,
   replaceAllVectorDocuments,

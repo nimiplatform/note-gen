@@ -1,4 +1,3 @@
-mod ai;
 mod analytics;
 mod article_search;
 #[cfg(target_os = "android")]
@@ -44,10 +43,6 @@ mod storefront;
 mod system_trash;
 mod system_permissions;
 
-use ai::{
-    ai_binary_request, ai_chat_completion_stream, ai_json_request, ai_multipart_request,
-    cancel_ai_request, AiRequestManager,
-};
 use backup::{export_app_data, import_app_data, import_app_data_from_file};
 use backup_manager::{create_managed_backup, list_managed_backups, restore_managed_backup};
 use cloud_folder_sync::{
@@ -126,7 +121,6 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::default().build())
         .manage(McpServerManager::new())
         .manage(RuntimeInstallManager::new())
-        .manage(AiRequestManager::new())
         .manage(RemoteSkillManager::default())
         .manage(PluginManager::default());
 
@@ -257,11 +251,6 @@ pub fn run() {
             install_skill_python_dependencies,
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             install_skill_node_dependencies,
-            ai_json_request,
-            ai_binary_request,
-            ai_multipart_request,
-            ai_chat_completion_stream,
-            cancel_ai_request,
             list_ocr_providers,
             run_ocr_provider,
             #[cfg(target_os = "ios")]

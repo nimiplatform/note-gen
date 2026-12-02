@@ -1,3 +1,4 @@
+import type { NoteEmbedding } from '@/lib/ai/embedding';
 import { readTextFile, readDir, BaseDirectory, DirEntry } from "@tauri-apps/plugin-fs";
 import { fetchEmbedding, fetchEmbeddings, rerankDocuments } from "./ai";
 import {
@@ -26,7 +27,7 @@ import { getFilePathOptions, getWorkspacePath, isAbsoluteFsPath, toWorkspaceRela
 import { DirTree } from "@/stores/article";
 import { toast } from "@/hooks/use-toast";
 import { join } from "@tauri-apps/api/path";
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import { createHash } from 'crypto';
 import { getIdentifierTerms, getLexicalTerms, replaceLexicalTerm } from './lexical-tokenizer';
 import { isSkillsFolder } from './skills/utils';
@@ -70,30 +71,10 @@ function articlePathFromSourceKey(sourceKey: string): string {
   return parsed?.sourceType === 'article' ? parsed.sourceId : sourceKey;
 }
 
-const queryEmbeddingCache = new Map<string, { embedding: number[]; expiresAt: number }>();
-const QUERY_EMBEDDING_CACHE_TTL = 5 * 60 * 1000;
-const QUERY_EMBEDDING_CACHE_LIMIT = 50;
-
-async function getQueryEmbedding(query: string): Promise<number[] | null> {
-  const settingsStore = await Store.load('store.json');
-  if (await settingsStore.get<boolean>('wikiSemanticSearchEnabled') === false) return null;
-  const cacheKey = query.normalize('NFKC').trim();
-  const cached = queryEmbeddingCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.embedding;
-  }
-  const embedding = await fetchEmbedding(query);
-  if (!embedding) return null;
-  queryEmbeddingCache.set(cacheKey, {
-    embedding,
-    expiresAt: Date.now() + QUERY_EMBEDDING_CACHE_TTL
-  });
-  while (queryEmbeddingCache.size > QUERY_EMBEDDING_CACHE_LIMIT) {
-    const oldestKey = queryEmbeddingCache.keys().next().value as string | undefined;
-    if (!oldestKey) break;
-    queryEmbeddingCache.delete(oldestKey);
-  }
-  return embedding;
+async function getQueryEmbedding(query: string): Promise<NoteEmbedding | null> {
+  const preferences = await Store.load('store.json');
+  if (await preferences.get<boolean>('wikiSemanticSearchEnabled') === false) return null;
+  return fetchEmbedding(query);
 }
 
 async function getConfiguredExcludedPaths(store?: Store): Promise<string[]> {
@@ -525,7 +506,7 @@ export async function processMarkdownFile(
       return true;
     }
 
-    const embeddings: Array<number[] | null> = [];
+    const embeddings: NoteEmbedding[] = [];
     const embeddingBatchSize = 16;
     for (let offset = 0; offset < chunks.length; offset += embeddingBatchSize) {
       embeddings.push(...await fetchEmbeddings(chunks.slice(offset, offset + embeddingBatchSize)));
@@ -553,7 +534,8 @@ export async function processMarkdownFile(
         filename: vectorDocumentKey,
         chunk_id: index,
         content: chunk,
-        embedding: JSON.stringify(embedding),
+        space_id: embedding.spaceId,
+        embedding: JSON.stringify(embedding.vector),
         updated_at: Date.now()
         }] : [];
       })

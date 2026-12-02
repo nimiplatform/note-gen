@@ -1,5 +1,5 @@
 import { emitWikiUpdated, getWikiMeta, getWikiSourceState, markWikiSynced, setWikiMeta } from '@/db/wiki'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import emitter from '@/lib/emitter'
 import { giteaConnectionStoreKeys } from '@/lib/sync/gitea-connection'
 import { getWorkspacePath, getDefaultArticleAbsolutePath } from '@/lib/workspace'

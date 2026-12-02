@@ -3,7 +3,7 @@
 # dependencies
 node_modules
 
-./dist
+/dist/
 /packages/*/dist/
 dist-ssr
 plans/
@@ -106,3 +106,15 @@ docs/.vitepress/cache
 # Generated browser workers
 /public/plugin-runtime.js
 /public/markdown-lexer.js
+
+# Nimi lifecycle files and local builds
+/.nimi/local/
+!/.agents/skills/
+!/AGENTS.md
+!/RELEASE_NOTES.md
+!/NIMI_APP.md
+!/NIMI_APP.*.md
+/dist-web/
+/dist-electron-package/
+
+/dist-electron/

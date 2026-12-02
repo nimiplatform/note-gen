@@ -24,7 +24,7 @@ import { cloudFolderDownload, cloudFolderUpload } from '@/lib/sync/cloud-folder'
 import { CloudFolderConfig, WebDAVConfig } from '@/types/sync'
 import { getDataSyncRepoName } from '@/lib/sync/repo-utils';
 import { getRemoteFileContent, isMissingRemoteFileError, parseSyncJson, syncDataError } from '@/lib/sync/remote-file';
-import { Store } from '@tauri-apps/plugin-store';
+import { Store } from '@/lib/nimi/preferences';
 import { create, type StoreApi } from 'zustand'
 import { S3Config } from '@/types/sync'
 import { normalizeRecordFilters } from '@/app/core/main/mark/mark-filters'

@@ -594,7 +594,7 @@ async function openTauriPrintWindow(html: string, title: string, outputPath?: st
   const [{ once }, { WebviewWindow }, { Store }] = await Promise.all([
     import('@tauri-apps/api/event'),
     import('@tauri-apps/api/webviewWindow'),
-    import('@tauri-apps/plugin-store'),
+    import('@/lib/nimi/preferences'),
   ])
   const documentKey = `document-${crypto.randomUUID()}`
   const windowLabel = `pdf-print-${crypto.randomUUID()}`

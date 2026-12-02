@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import type { SyncPlatform } from '@/types/sync'
 import { downloadRemoteBytesWithVersion, uploadRemoteBytes, getRemoteContentType, getRemoteFileMetadata } from './remote-library'
 import { gitBlobVersion, normalizeRemoteVersion } from './remote-content-cache'

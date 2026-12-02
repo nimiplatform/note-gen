@@ -1,4 +1,5 @@
-import { copyFile, mkdir, readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { copyFile } from '@tauri-apps/plugin-fs'
+import { mkdir, readDir, readTextFile, writeTextFile } from '@/lib/nimi/workspace-files'
 
 import { toast } from '@/hooks/use-toast'
 import { generateCopyFilename, generateCopyFoldername } from '@/lib/default-filename'

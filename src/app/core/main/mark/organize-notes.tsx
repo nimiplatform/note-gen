@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { useCallback, useEffect, useMemo, useImperativeHandle, forwardRef, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
-import { Store } from "@tauri-apps/plugin-store"
+import { Store } from "@/lib/nimi/preferences"
 import { Label } from "@/components/ui/label"
 import { useSidebarStore } from "@/stores/sidebar"
 import { useRouter } from "next/navigation"

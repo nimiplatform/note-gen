@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { platform as getPlatform } from '@tauri-apps/plugin-os'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { FolderSync, HardDrive, Loader2, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 

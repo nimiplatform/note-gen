@@ -1,6 +1,6 @@
 import { join } from '@tauri-apps/api/path'
 import { BaseDirectory, readDir, readTextFile, stat, type FileInfo } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { createHash } from 'crypto'
 import { getBM25StructuredSourceRevisions, isBM25SourceRevisionCurrent } from '@/db/bm25-source-revisions'
 import { getCanvasProject } from '@/db/canvases'

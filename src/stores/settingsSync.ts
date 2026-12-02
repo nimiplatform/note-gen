@@ -1,5 +1,5 @@
 import type { RemoteWriteCondition } from '@/lib/sync/write-condition'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { create } from 'zustand'
 import { filterSyncData, mergeSyncData, shouldExcludeFromSync } from '@/config/sync-exclusions'
 import { uploadFile as uploadGithubFile, getFiles as githubGetFiles, decodeBase64ToString } from '@/lib/sync/github'

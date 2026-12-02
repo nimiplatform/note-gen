@@ -1,5 +1,5 @@
 import type { AiConfig, ReasoningEffort } from '@/app/core/setting/config'
-import { getReasoningEfforts } from './tauri-client'
+import { getReasoningEfforts } from '@/lib/nimi/chat-types'
 
 export interface ChatReasoningOverride {
   modelId: string

@@ -1,8 +1,8 @@
 import { normalizeMemorySyncRecord } from '@/lib/memory/sync-record'
-import { fetchEmbedding, getEmbeddingModelDescriptor } from '@/lib/ai/embedding'
+import { fetchEmbedding, observedEmbeddingSpace } from '@/lib/ai/embedding'
 import { invalidateMemoryCache } from '@/lib/memory/cache-version'
 import { enqueueAutoDataSync } from '@/lib/sync/auto-data-sync-queue'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { executeRecordTransaction, getDb } from './index'
 import { getMemoryPolicy, initMemoryPolicyDb, type MemoryPolicy } from './memory-policy'
 
@@ -262,26 +262,8 @@ export async function initMemoriesDb() {
 
 async function buildEmbedding(
   content: string,
-  provided?: string,
   allowFetch = false
 ) {
-  if (provided) {
-    try {
-      const vector = JSON.parse(provided) as number[]
-      if (Array.isArray(vector) && vector.length > 0) {
-        const descriptor = await getEmbeddingModelDescriptor()
-        return {
-          embedding: JSON.stringify(vector),
-          model: descriptor?.model,
-          dimensions: vector.length,
-          status: 'ready' as const,
-        }
-      }
-    } catch {
-      // Fall through to background-compatible indexing.
-    }
-  }
-
   if (!allowFetch) {
     return {
       embedding: '',
@@ -291,8 +273,8 @@ async function buildEmbedding(
     }
   }
 
-  const vector = await fetchEmbedding(content, { silent: true })
-  if (!vector?.length) {
+  const vector = await fetchEmbedding(content, { silent: true, purpose: 'retrieval-document' })
+  if (!vector?.vector.length) {
     return {
       embedding: '',
       model: undefined,
@@ -300,11 +282,10 @@ async function buildEmbedding(
       status: 'pending' as const,
     }
   }
-  const descriptor = await getEmbeddingModelDescriptor()
   return {
-    embedding: JSON.stringify(vector),
-    model: descriptor?.model,
-    dimensions: vector.length,
+    embedding: JSON.stringify(vector.vector),
+    model: vector.spaceId,
+    dimensions: vector.vector.length,
     status: 'ready' as const,
   }
 }
@@ -342,7 +323,7 @@ export async function upsertMemory(
     }
   }
 
-  const indexed = await buildEmbedding(content, input.embedding)
+  const indexed = await buildEmbedding(content)
   const id = generateUUID()
   const now = Date.now()
   const confidence = Math.max(0, Math.min(1, input.confidence ?? 1))
@@ -478,7 +459,7 @@ export async function updateMemory(id: string, updates: MemoryUpdateInput): Prom
 
   const contentChanged = content !== current.content
   const indexed = contentChanged || updates.embedding
-    ? await buildEmbedding(content, updates.embedding)
+    ? await buildEmbedding(content)
     : {
         embedding: current.embedding,
         model: current.embeddingModel,
@@ -733,8 +714,8 @@ export async function updateMemoryJob(
 }
 
 export async function reconcileMemoryEmbeddingModel(): Promise<number> {
-  const descriptor = await getEmbeddingModelDescriptor()
-  if (!descriptor?.model) return 0
+  const spaceId = observedEmbeddingSpace()
+  if (!spaceId) return 0
   const db = await getDb()
   const result = await db.execute(
     `update memories
@@ -742,7 +723,7 @@ export async function reconcileMemoryEmbeddingModel(): Promise<number> {
          indexing_status = 'pending'
      where status in ('active', 'pending')
        and coalesce(embedding_model, '') <> $1`,
-    [descriptor.model]
+    [spaceId]
   )
   if (result.rowsAffected > 0) invalidateMemoryCache()
   return result.rowsAffected
@@ -763,7 +744,7 @@ export async function reindexPendingMemories(limit = 20): Promise<number> {
     )
     let indexedCount = 0
     for (const memory of memories) {
-      const indexed = await buildEmbedding(memory.content, undefined, true)
+      const indexed = await buildEmbedding(memory.content, true)
       await db.execute(
         `update memories
          set embedding = $1, embedding_model = $2, embedding_dimensions = $3,

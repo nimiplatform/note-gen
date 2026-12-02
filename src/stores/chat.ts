@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { Chat, clearChatsByConversationId, clearChatsByTagId, deleteChat, insertChat, updateChat, updateChatsInsertedById, getChatsByConversation } from '@/db/chats'
 import { initAllDatabases } from '@/db'
-import { Store } from '@tauri-apps/plugin-store';
+import { Store } from '@/lib/nimi/preferences';
 import { locales } from '@/lib/locales';
 import { AgentState, ToolCall } from '@/lib/agent/types'
 import { LinkedResource } from '@/lib/files'

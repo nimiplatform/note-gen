@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, type DragEvent, type ReactNode } from 'react'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { motion } from 'framer-motion'
 import { create } from 'zustand'
 

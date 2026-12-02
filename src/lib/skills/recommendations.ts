@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 import builtinRecommendations from '../../../config/recommended-skills.json'
 import { fetchConfigCenterConfig } from '@/lib/config-center/client'

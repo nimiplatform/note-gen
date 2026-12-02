@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { confirm } from '@tauri-apps/plugin-dialog'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { useTranslations } from 'next-intl'
 import { AlertTriangle, ChevronDown, FileSearch, FileText, Hash, Layers, ListFilter, Pause, Play, RefreshCw, Search, Shield, Target, Trash } from 'lucide-react'
 import { toast } from 'sonner'

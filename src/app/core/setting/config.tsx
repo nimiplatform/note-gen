@@ -169,6 +169,8 @@ export interface ModelConfig {
 }
 
 export interface AiConfig {
+  nimiConfigRevision?: string
+  nimiReasoning?: import('@nimiplatform/sdk').NimiReasoningInputCapabilities
   key: string
   title: string
   apiKey?: string

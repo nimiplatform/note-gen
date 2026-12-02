@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import useSettingStore from '@/stores/setting'
 import { HSLValue } from '@/types/theme'
 import { applyThemeColors, hslToHex } from '@/lib/theme-utils'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 

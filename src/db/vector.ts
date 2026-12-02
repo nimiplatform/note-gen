@@ -1,4 +1,5 @@
-import { invoke } from '@tauri-apps/api/core';
+import type { NoteEmbedding } from '@/lib/ai/embedding';
+import { invokeShell as invoke } from '@nimiplatform/kit/shell/renderer/bridge';
 import { db, executeRecordTransaction, getDb } from './index';
 import { clearWorkspaceBM25Index, getWorkspaceBM25Stats, invalidateWorkspaceBM25 } from '@/lib/bm25-workspace-index';
 import { createKnowledgeSourceKey, parseKnowledgeSourceKey } from '@/types/knowledge';
@@ -16,6 +17,7 @@ export interface VectorDocument {
   filename: string;   // 文件名
   chunk_id: number;   // 分块ID
   content: string;    // 分块内容
+  space_id?: string | null;
   embedding: string;  // 快照和调用方使用的 JSON 向量
   updated_at: number; // 时间戳
 }
@@ -54,6 +56,11 @@ async function initializeVectorSchema(connection: VectorDatabase) {
     )
   `);
 
+  const columns = await connection.select<{ name: string }[]>('pragma table_info(vector_documents)');
+  if (!columns.some(column => column.name === 'space_id')) {
+    await connection.execute('alter table vector_documents add column space_id text');
+  }
+
   // 创建用于快速查找文件的索引
   await connection.execute(`
     create index if not exists idx_vector_documents_filename
@@ -86,7 +93,7 @@ export async function initVectorDb() {
 
 export async function getAllVectorDocuments(): Promise<VectorDocumentSnapshot[]> {
   await initVectorDb();
-  return invoke<VectorDocumentSnapshot[]>('read_vector_documents', { filename: null });
+  return invoke<VectorDocumentSnapshot[]>('notegen.vector.read', { filename: null });
 }
 
 export async function getVectorIndexSummaries(): Promise<VectorIndexSummary[]> {
@@ -121,7 +128,7 @@ export async function getVectorIndexStats(): Promise<VectorIndexStats> {
 
 export async function replaceAllVectorDocuments(documents: VectorDocumentSnapshot[]): Promise<void> {
   await initVectorDb();
-  await invoke('write_vector_documents', {
+  await invoke('notegen.vector.write', {
     operation: 'replaceAll',
     documents: documents.map(doc => ({ ...doc, filename: normalizeVectorDocumentKey(doc.filename) })),
   });
@@ -132,12 +139,12 @@ export async function replaceVectorDocumentsByFilename(
   documents: VectorDocumentSnapshot[]
 ): Promise<void> {
   await initVectorDb();
-  await invoke('write_vector_documents', { operation: { replaceFile: normalizeVectorDocumentKey(filename) }, documents });
+  await invoke('notegen.vector.write', { operation: { replaceFile: normalizeVectorDocumentKey(filename) }, documents });
 }
 
 export async function upsertVectorDocument(doc: VectorDocumentSnapshot) {
   await initVectorDb();
-  await invoke('write_vector_documents', {
+  await invoke('notegen.vector.write', {
     operation: 'upsert',
     documents: [{ ...doc, filename: normalizeVectorDocumentKey(doc.filename) }],
   });
@@ -145,7 +152,7 @@ export async function upsertVectorDocument(doc: VectorDocumentSnapshot) {
 
 export async function getVectorDocumentsByFilename(filename: string) {
   await initVectorDb();
-  return invoke<VectorDocument[]>('read_vector_documents', { filename: normalizeVectorDocumentKey(filename) });
+  return invoke<VectorDocument[]>('notegen.vector.read', { filename: normalizeVectorDocumentKey(filename) });
 }
 
 export async function getVectorChunksByFilename(filename: string) {
@@ -185,6 +192,7 @@ export async function getVectorIndexStatsForFiles(filenames: readonly string[]):
 // 通过文件名删除向量文档
 export async function deleteVectorDocumentsByFilename(filename: string) {
   const normalizedFilename = normalizeVectorDocumentKey(filename);
+
   await db.execute(
     "delete from vector_documents where filename = $1",
     [normalizedFilename]);
@@ -254,15 +262,15 @@ interface SimilarVectorDocument {
 }
 
 export async function getSimilarDocuments(
-  queryEmbedding: number[],
+  queryEmbedding: NoteEmbedding,
   limit: number = 5,
   threshold: number = 0.7,
   allowedFilenames?: ReadonlySet<string>
 ): Promise<SimilarVectorDocument[]> {
   if (limit <= 0 || allowedFilenames?.size === 0) return [];
   await initVectorDb();
-  return invoke<SimilarVectorDocument[]>('search_vector_documents', {
-    queryEmbedding, limit, threshold, filenames: allowedFilenames ? Array.from(allowedFilenames) : null,
+  return invoke<SimilarVectorDocument[]>('notegen.vector.search', {
+    queryEmbedding: queryEmbedding.vector, spaceId: queryEmbedding.spaceId, limit, threshold, filenames: allowedFilenames ? Array.from(allowedFilenames) : null,
   });
 }
 

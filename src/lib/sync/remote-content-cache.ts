@@ -1,5 +1,5 @@
 import { BaseDirectory, mkdir, readFile, remove, writeFile } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { syncStaleError, withSyncStaleContext } from './sync-stale-error'
 
 const CACHE_ROOT = 'sync-remote-content-cache/v1'

@@ -67,7 +67,7 @@ async function resolveEditorWindowPath(tab: OpenTabInfo) {
 }
 
 export async function loadEditorWindowSession(id: string) {
-  const { Store } = await import('@tauri-apps/plugin-store')
+  const { Store } = await import('@/lib/nimi/preferences')
   const store = await Store.load(EDITOR_WINDOW_STORE)
   const session = await store.get<unknown>(id)
   if (!validSession(session)) return null
@@ -84,7 +84,7 @@ export async function loadEditorWindowSession(id: string) {
 }
 
 export async function removeEditorWindowSession(id: string) {
-  const { Store } = await import('@tauri-apps/plugin-store')
+  const { Store } = await import('@/lib/nimi/preferences')
   const store = await Store.load(EDITOR_WINDOW_STORE)
   await store.delete(id)
   await store.save()
@@ -101,7 +101,7 @@ export async function focusEditorWindowForPath(
     : (await resolveEditorWindowPath(tab)).absolutePath
   const [{ getAllWebviewWindows }, { Store }] = await Promise.all([
     import('@tauri-apps/api/webviewWindow'),
-    import('@tauri-apps/plugin-store'),
+    import('@/lib/nimi/preferences'),
   ])
   const store = await Store.load(EDITOR_WINDOW_STORE)
   const session = (await store.values<unknown>())
@@ -132,7 +132,7 @@ export async function hasEditorWindowForPaths(paths: readonly string[], workspac
   if ([...openingEditorWindowPaths].some(isAffected)) return true
   const [{ getAllWebviewWindows }, { Store }] = await Promise.all([
     import('@tauri-apps/api/webviewWindow'),
-    import('@tauri-apps/plugin-store'),
+    import('@/lib/nimi/preferences'),
   ])
   const store = await Store.load(EDITOR_WINDOW_STORE)
   const [sessions, windows] = await Promise.all([store.values<unknown>(), getAllWebviewWindows()])
@@ -167,7 +167,7 @@ async function createEditorWindow(
 ) {
   const [{ WebviewWindow, getAllWebviewWindows }, { Store }, { exists }] = await Promise.all([
     import('@tauri-apps/api/webviewWindow'),
-    import('@tauri-apps/plugin-store'),
+    import('@/lib/nimi/preferences'),
     import('@tauri-apps/plugin-fs'),
   ])
   if (!await exists(absolutePath)) return false
@@ -221,7 +221,7 @@ export async function restoreEditorWindows() {
   if (!checkIsTauri()) return
   const [{ WebviewWindow, getAllWebviewWindows }, { Store }] = await Promise.all([
     import('@tauri-apps/api/webviewWindow'),
-    import('@tauri-apps/plugin-store'),
+    import('@/lib/nimi/preferences'),
   ])
   const openLabels = new Set((await getAllWebviewWindows()).map(window => window.label))
   const store = await Store.load(EDITOR_WINDOW_STORE)

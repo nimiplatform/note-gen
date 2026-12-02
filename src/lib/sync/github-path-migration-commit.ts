@@ -1,5 +1,5 @@
 import { fetch, type Proxy } from '@tauri-apps/plugin-http'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { remoteRecord } from './directory-listing'
 import { readSyncResponseJson } from './remote-file'
 import { getSyncRepoName } from './repo-utils'

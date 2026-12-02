@@ -1,4 +1,4 @@
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import { appDataDir } from '@tauri-apps/api/path'
 import { mkdir, exists, writeFile, remove } from "@tauri-apps/plugin-fs";
 import { v4 as uuid } from 'uuid';

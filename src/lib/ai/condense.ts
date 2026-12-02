@@ -10,7 +10,7 @@ import emitter from '@/lib/emitter'
 import {
   createOpenAIClient,
   getAISettings,
-  validateAIService,
+  hasTextConfiguration,
 } from './utils'
 import { estimateTokens } from './token-counter'
 import { getChatMessageHistoryText } from './history-messages'
@@ -135,7 +135,7 @@ async function fetchCompactionSummary(
   config: Awaited<ReturnType<typeof getAISettings>>,
   contextWindow: number
 ) {
-  if (!config || await validateAIService(config.baseURL) === null) {
+  if (!config || !hasTextConfiguration(config)) {
     return ''
   }
 

@@ -2,7 +2,7 @@
 
 import { PluginThemeSelector } from '@/components/plugins/plugin-theme-selector'
 import { useState } from 'react'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { useTranslations } from 'next-intl'
 import { useTheme } from 'next-themes'
 import { Item, ItemMedia, ItemContent, ItemTitle, ItemDescription, ItemActions } from '@/components/ui/item'

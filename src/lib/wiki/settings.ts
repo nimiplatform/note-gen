@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { assertWikiContextCurrent, captureWikiWorkspaceGuard, getWikiContext, getWikiDeviceId } from './context'
 import { emitWikiUpdated, setWikiMeta } from '@/db/wiki'
 import { WIKI_ROOT_FOLDER, isWikiNoteScope, type WikiScope, type WikiScopeKind, type WikiSettings, type WikiSourceReference, type WikiSharedSettings } from '@/types/wiki'

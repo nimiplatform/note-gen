@@ -121,13 +121,13 @@ export async function decideMemoryConsolidation(
   }
 
   const embedding = await fetchEmbedding(content, { silent: true })
-  if (embedding?.length) {
+  if (embedding?.vector.length) {
     const similar = memories
       .flatMap(memory => {
-        if (!memory.embedding) return []
+        if (!memory.embedding || memory.embeddingModel !== embedding.spaceId) return []
         try {
           const vector = JSON.parse(memory.embedding) as number[]
-          const similarity = cosineSimilarity(embedding, vector)
+          const similarity = cosineSimilarity(embedding.vector, vector)
           return similarity >= 0.72 ? [{ memory, similarity }] : []
         } catch {
           return []

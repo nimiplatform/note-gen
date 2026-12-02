@@ -1,5 +1,5 @@
-import { invoke } from '@tauri-apps/api/core'
-import Database from '@tauri-apps/plugin-sql'
+import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
+import { NoteDatabase as Database } from '@/db/desktop-database'
 import { createBM25ChunkKey } from './bm25'
 import { tokenizeLexicalText } from './lexical-tokenizer'
 
@@ -7,7 +7,7 @@ let loading: Promise<Database> | undefined
 const writeConflict = 'BM25_SOURCE_CHANGED'
 
 async function openIndex() {
-  const db = await Database.load('sqlite:bm25.db')
+  const db = new Database('notegen.index.')
   // Enable page reclamation for a new cache without vacuuming on each note edit.
   await db.execute('PRAGMA auto_vacuum = INCREMENTAL')
   await db.execute(`CREATE TABLE IF NOT EXISTS workspaces (
@@ -107,7 +107,7 @@ export async function replaceBM25Source(
     return id
   })
   await database()
-  return invoke<boolean>('replace_bm25_source', {
+  return invokeShell<boolean>('notegen.index.replace', {
     workspace, generation, sourceKey, expectedSignature, signature, definitions, ordinals,
   })
 }

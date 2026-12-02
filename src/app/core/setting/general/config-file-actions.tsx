@@ -3,7 +3,7 @@
 import { relaunch } from '@tauri-apps/plugin-process'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { BaseDirectory, copyFile, readTextFile } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'

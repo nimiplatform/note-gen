@@ -1,6 +1,6 @@
 'use client'
 
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getFilePathOptions } from '@/lib/workspace'
 import { readFile } from '@tauri-apps/plugin-fs'
 import emitter, { type Events } from '@/lib/emitter'

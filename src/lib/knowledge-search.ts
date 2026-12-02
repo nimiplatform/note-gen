@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getKnowledgeSource, getKnowledgeSources } from '@/db/knowledge'
 import { getSimilarDocuments } from '@/db/vector'
 import { fetchEmbedding, rerankDocuments } from '@/lib/ai'

@@ -1,4 +1,5 @@
 'use client'
+import { NimiAccess } from "@/components/nimi-access";
 import { Toaster } from "@/components/ui/sonner"
 import "./globals.css";
 import 'react-photo-view/dist/react-photo-view.css';
@@ -66,6 +67,7 @@ export default function RootLayout({
           </Script>
         </head>
         <body suppressHydrationWarning>
+          <NimiAccess>
           <ConsoleFilter />
           <DeveloperModeController />
           <CustomCssController />
@@ -79,6 +81,7 @@ export default function RootLayout({
             </TooltipProvider>
           </Suspense>
           <Toaster closeButton richColors position="top-center" />
+          </NimiAccess>
         </body>
       </html>
     </>

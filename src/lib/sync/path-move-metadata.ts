@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getPathMoveConfiguration, type PathMoveProvider } from './path-move-configuration'
 export { getWebDAVPathMoveIdentity } from './path-move-configuration'
 

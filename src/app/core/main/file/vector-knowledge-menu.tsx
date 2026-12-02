@@ -1,10 +1,10 @@
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent } from "@/components/ui/enhanced-context-menu"
 import { Switch } from "@/components/ui/switch"
 import { Database, Trash2 } from "lucide-react"
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { toast } from "@/hooks/use-toast"
 import useArticleStore, { DirTree } from "@/stores/article"
-import { readTextFile } from "@tauri-apps/plugin-fs"
+import { readTextFile } from '@/lib/nimi/workspace-files'
 import { useState, useEffect } from "react"
 import { useTranslations } from "next-intl"
 import { computedParentPath } from "@/lib/path"

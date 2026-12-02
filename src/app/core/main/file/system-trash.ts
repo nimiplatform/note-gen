@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
-import { join } from '@tauri-apps/api/path'
-import { exists, remove } from '@tauri-apps/plugin-fs'
+import { join } from '@/lib/nimi/workspace-files'
+import { remove } from '@tauri-apps/plugin-fs'
+import { exists } from '@/lib/nimi/workspace-files'
 
 import { getDefaultArticleAbsolutePath, getFilePathOptions } from '@/lib/workspace'
 import { deleteSelfHostedWorkspacePath } from '@/lib/self-hosted-sync/files'

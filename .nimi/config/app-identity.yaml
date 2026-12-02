@@ -1,0 +1,8 @@
+app_id: io.github.nimiplatform.note-gen
+display_name: NoteGen
+version: 0.40.1
+npm_package_name: note-gen
+cargo_package_name: note-gen-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.note-gen
+package_author: codexu and NoteGen contributors
+identity_role: scaffold-generated-authoring-input

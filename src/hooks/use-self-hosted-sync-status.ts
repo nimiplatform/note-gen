@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getDb } from '@/db'
 import emitter from '@/lib/emitter'
 import { workspaceRootsReferToSameLocation } from '@/lib/editor-deactivation'

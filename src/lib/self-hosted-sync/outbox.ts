@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { exists, readTextFile } from '@tauri-apps/plugin-fs'
 import { join } from '@tauri-apps/api/path'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { executeRecordTransaction, getDb, type RecordStatement } from '@/db'
 import { filterSyncData, isBM25CacheFile } from '@/config/sync-exclusions'
 import { normalizeTagBoolean } from '@/lib/tag-sync'

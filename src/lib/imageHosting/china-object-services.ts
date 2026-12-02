@@ -1,6 +1,6 @@
 import CryptoJS from 'crypto-js'
 import { fetch, type Proxy } from '@tauri-apps/plugin-http'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { v4 as uuid } from 'uuid'
 
 import type { QiniuConfig, UpyunConfig } from './types'

@@ -2,8 +2,9 @@
 
 import { useCallback, useState } from 'react'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
-import { copyFile, exists, mkdir, readDir, writeTextFile } from '@tauri-apps/plugin-fs'
-import { appDataDir, join } from '@tauri-apps/api/path'
+import { copyFile } from '@tauri-apps/plugin-fs'
+import { exists, mkdir, readDir, writeTextFile } from '@/lib/nimi/workspace-files'
+import { appDataDir, join } from '@/lib/nimi/workspace-files'
 import { invoke } from '@tauri-apps/api/core'
 import { useTranslations } from 'next-intl'
 import { toast } from '@/hooks/use-toast'

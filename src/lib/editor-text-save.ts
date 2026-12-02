@@ -1,4 +1,5 @@
-import { exists, readTextFile, writeTextFile, type BaseDirectory } from '@tauri-apps/plugin-fs'
+import type { BaseDirectory } from '@tauri-apps/plugin-fs'
+import { exists, readTextFile, writeTextFile } from '@/lib/nimi/workspace-files'
 
 export interface EditorTextSaveState {
   content: string

@@ -1,4 +1,5 @@
 "use client"
+import { toast } from '@/hooks/use-toast'
 import { Send, Square } from "lucide-react"
 import useSettingStore from "@/stores/setting"
 import useChatStore from "@/stores/chat"
@@ -8,7 +9,7 @@ import { TooltipButton } from "@/components/tooltip-button"
 import { useEffect, useImperativeHandle, forwardRef, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { LinkedResource, isLinkedFolder, type MarkdownFile } from "@/lib/files"
-import { exists, readTextFile } from "@tauri-apps/plugin-fs"
+import { exists, readTextFile } from '@/lib/nimi/workspace-files'
 import { getFilePathOptions, getWorkspacePath } from "@/lib/workspace"
 import { editorPathsReferToSameFile, getCurrentEditorWorkspaceRoot } from '@/lib/editor-deactivation'
 import { AgentHandler } from "@/lib/agent/agent-handler"
@@ -1218,6 +1219,10 @@ ${hasValidRange ? `**仅在用户明确要求修改/改写/补充/插入时才�
         await persistAgentError(deferredOverflowError)
         deferredOverflowError = undefined
       }
+      if (!onboardingTargetUnavailable && !deferredOverflowError && !manualStopRequestedRef.current) {
+        const detail = error as { message?: string; reasonCode?: string }
+        await persistAgentError(detail.message || detail.reasonCode || String(error))
+      }
       console.error('Agent execution error:', error)
     } finally {
       agentSession.setActiveRunner(null)
@@ -1313,6 +1318,7 @@ ${hasValidRange ? `**仅在用户明确要求修改/改写/补充/插入时才�
       })
       const userMessage = await insertUserRequest(request)
       if (userMessage) {
+        if (!request.onboardingAttempt) onSent?.()
         if (typeof userMessage.conversationId === 'number') {
           agentSessionManager.rekey(
             agentSessionId,
@@ -1350,14 +1356,17 @@ ${hasValidRange ? `**仅在用户明确要求修改/改写/补充/插入时才�
       ...browserPageContextOverrides,
       await buildBrowserPageContext(request.browserTabId, browserExpectedUrl ?? undefined),
     ].filter(Boolean).join('\n\n')
-    onSent?.()
-
     try {
       await agentSession.prompt(request, {
         streamingBehavior: wasStreaming
           ? isReplacingPendingApproval ? 'steer' : 'followUp'
           : undefined,
       })
+    } catch (error) {
+      const detail = error as { message?: string; reasonCode?: string }
+      console.error('NoteGen chat submission failed', detail.reasonCode, detail.message)
+      toast({ title: navigator.language.startsWith('zh') ? '无法发送消息' : 'Could not send message',
+        description: detail.message || detail.reasonCode || String(error), variant: 'destructive' })
     } finally {
       if (!wasStreaming) {
         setLoading(false)

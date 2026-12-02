@@ -119,7 +119,7 @@ export function remapRemoteProtectedTags(remoteValue: Tag[], localValue: Tag[], 
 export async function invalidateLocalTagSyncIdentity(ids: number[]) {
   if (!ids.length) return
   const removed = new Set(ids)
-  const store = await import('@tauri-apps/plugin-store').then(module => module.Store.load('store.json'))
+  const store = await import('@/lib/nimi/preferences').then(module => module.Store.load('store.json'))
   for (const [key, value] of await store.entries()) {
     if (!/^conversationSyncVersions:.*:tags:[a-f0-9]{64}$/.test(key)
       || !value || typeof value !== 'object' || Array.isArray(value)) continue

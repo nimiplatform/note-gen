@@ -28,7 +28,8 @@ import type { PendingQuote } from "@/stores/chat"
 import { AgentPermissionModeSelect } from "./agent-permission-mode"
 import { AgentPendingMessageList } from "./agent-pending-message-list"
 import { ContextUsageIndicator } from "./context-usage-indicator"
-import { readFile, readTextFile, writeFile, BaseDirectory, exists, mkdir, stat } from "@tauri-apps/plugin-fs"
+import { readFile, writeFile, BaseDirectory, mkdir, stat } from '@tauri-apps/plugin-fs'
+import { readTextFile, exists } from '@/lib/nimi/workspace-files'
 import { ActivityShineBorder } from "@/components/ui/shine-border"
 import { toast } from "@/hooks/use-toast"
 import { cn } from "@/lib/utils"

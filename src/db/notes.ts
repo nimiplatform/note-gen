@@ -1,4 +1,5 @@
-import { BaseDirectory, exists, mkdir } from "@tauri-apps/plugin-fs"
+import { BaseDirectory } from '@tauri-apps/plugin-fs'
+import { exists, mkdir } from '@/lib/nimi/workspace-files'
 import { getDb } from "./index"
 
 export interface Note {

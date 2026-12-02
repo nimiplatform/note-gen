@@ -1,8 +1,8 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
 import { useEffect } from 'react'
-import { clearTrash, initMarksDb, restoreMarks } from '@/db/marks'
+import { useTranslations } from 'next-intl'
+import { clearTrash, restoreMarks } from '@/db/marks'
 import { Button } from '@/components/ui/button'
 import { FileText, Trash2, XCircle, RotateCcw } from 'lucide-react'
 import useMarkStore from '@/stores/mark'
@@ -13,9 +13,6 @@ export function MobileMarkHeader() {
   const recordT = useTranslations('record')
   const { trashState, setTrashState, fetchAllTrashMarks, fetchAllMarks, marks, allMarks, setMarks } = useMarkStore()
 
-  useEffect(() => {
-    initMarksDb()
-  }, [])
 
   useEffect(() => {
     if (trashState) {

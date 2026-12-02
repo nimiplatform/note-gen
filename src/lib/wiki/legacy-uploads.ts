@@ -1,5 +1,5 @@
 import { exists, lstat, readFile } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getDb } from '@/db'
 import { getWikiMeta } from '@/db/wiki'
 import { getFilePathOptions } from '@/lib/workspace'

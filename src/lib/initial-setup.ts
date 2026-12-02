@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 export const INITIAL_SETUP_STEPS = ['welcome', 'workspace', 'model', 'knowledge', 'sync'] as const
 export type InitialSetupStep = typeof INITIAL_SETUP_STEPS[number]

@@ -1,5 +1,5 @@
 import { BaseDirectory, exists, lstat, readDir, readFile, remove } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 import { assertSwitchBackupPath, readSwitchJournal } from './platform-switch-journal'
 import { withPrimaryPlatformLock } from './platform-switch-recovery'

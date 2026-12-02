@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import type { CloudFolderConfig, S3Config, SyncPlatform, WebDAVConfig } from '@/types/sync'
 import { getWorkspacePath } from '@/lib/workspace'
 import { supportsCloudFolderWorkspace } from './cloud-folder'

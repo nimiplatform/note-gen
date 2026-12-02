@@ -29,7 +29,7 @@ import { validateSkillYamlMetadata } from './validator'
 import { readFile, readDir, lstat, open, BaseDirectory, DirEntry } from '@tauri-apps/plugin-fs'
 import { getFilePathOptions } from '@/lib/workspace'
 import { exists } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 const MAX_SKILL_RESOURCE_DEPTH = 10
 const MAX_SKILL_RESOURCES = 1000

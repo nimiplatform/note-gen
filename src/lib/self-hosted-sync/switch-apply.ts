@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { join } from '@tauri-apps/api/path'
 import { exists, readDir, readFile } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { executeRecordTransaction, getDb, type RecordStatement } from '@/db'
 import { shouldExcludeFromSync, shouldExcludeSelfHostedWorkspaceEntry } from '@/config/sync-exclusions'
 import { markEditorPathMutation, prepareActiveEditorPathMutationDurably, runEditorPathWriteTransaction } from '@/lib/editor-deactivation'

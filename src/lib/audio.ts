@@ -2,7 +2,10 @@ import useSettingStore from '@/stores/setting'
 import { resolvePreferredSpeechEngine } from '@/lib/speech/runtime.ts'
 import type { SpeechTask } from '@/lib/speech/types.ts'
 import { NO_TRANSCRIPTION_MESSAGE } from '@/lib/speech/transcription-fallback.ts'
-import { blobToBytes, invokeAiBinary, invokeAiMultipart, resolveAiRequestConfig } from '@/lib/ai/tauri-client'
+import { requireNoteGenScope } from '@/lib/nimi/session'
+import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app'
+import { observeRuntimeSpeechSynthesize, observeRuntimeSpeechTranscribe } from '@nimiplatform/kit/features/generation/runtime'
+import { convertToWav } from './audio-converter'
 
 /**
  * 使用浏览器原生语音合成API进行朗读
@@ -80,76 +83,23 @@ export function resolveCurrentSpeechEngine(task: SpeechTask) {
 /**
  * 调用音频AI模型接口生成语音
  */
-export async function fetchAudioSpeech(text: string, customVoice?: string, customSpeed?: number): Promise<ArrayBuffer> {
-  const { aiModelList, audioModel } = useSettingStore.getState()
-  
-  if (!audioModel) {
-    throw new Error('未配置音频模型')
-  }
-
-  // 查找音频模型配置
-  let audioConfig = null
-  
-  // 在新的数据结构中，需要找到包含指定模型ID的配置
-  for (const config of aiModelList) {
-    // 检查新的 models 数组结构
-    if (config.models && config.models.length > 0) {
-      const targetModel = config.models.find(model => 
-        model.id === audioModel && model.modelType === 'tts'
-      )
-      if (targetModel) {
-        // 返回合并了模型配置的 AiConfig
-        audioConfig = {
-          ...config,
-          model: targetModel.model,
-          modelType: targetModel.modelType,
-          temperature: targetModel.temperature,
-          topP: targetModel.topP,
-          voice: targetModel.voice,
-          enableStream: targetModel.enableStream
-        }
-        break
-      }
-    } else {
-      // 向后兼容：处理旧的单模型结构
-      if (config.key === audioModel && config.modelType === 'tts') {
-        audioConfig = config
-        break
-      }
-    }
-  }
-  
-  if (!audioConfig) {
-    throw new Error('未找到音频模型配置')
-  }
-
-  if (!audioConfig.baseURL || !audioConfig.apiKey) {
-    throw new Error('音频模型配置不完整')
-  }
-
-  // 使用自定义voice或配置的voice，默认为alloy
-  const voice = customVoice || audioConfig.voice || 'alloy'
-  // 使用自定义speed或配置的speed，默认为1
-  const speed = customSpeed !== undefined ? customSpeed : (audioConfig.speed !== undefined ? audioConfig.speed : 1)
-
-  const requestBody: AudioSpeechRequest = {
-    model: audioConfig.model || 'tts-1',
-    input: text,
-    voice: voice,
-    speed: speed
-  }
-
-  try {
-    return await invokeAiBinary({
-      config: await resolveAiRequestConfig(audioConfig),
-      path: '/audio/speech',
-      method: 'POST',
-      body: requestBody,
-    })
-  } catch (error) {
-    console.error('音频生成错误:', error)
-    throw error
-  }
+export async function fetchAudioSpeech(text: string, customVoice?: string): Promise<ArrayBuffer> {
+  const scope = requireNoteGenScope()
+  const submitted = await scope.client.ai.scenarioJobs.submit({
+    type: 'speech-synthesize', text, language: '', audioFormat: '', emotion: '',
+    voiceRef: customVoice ? { type: 'preset', id: customVoice } : null, timingMode: 'none', voiceRenderHints: null,
+  })
+  const result = await observeRuntimeSpeechSynthesize({
+    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai) }, jobId: submitted.job.jobId,
+    signal: scope.signal, cancelSignal: scope.signal, abortReason: 'NoteGen session ended',
+  })
+  if (!result.ok) throw result.error
+  scope.signal.throwIfAborted()
+  const audio = result.output.artifacts.find(artifact => artifact.mimeType.startsWith('audio/'))
+  if (!audio?.artifactId) throw new Error('Nimi returned no audio for this note.')
+  const artifact = await scope.client.ai.artifacts.read(audio.artifactId)
+  scope.signal.throwIfAborted()
+  return Uint8Array.from(artifact.bytes).buffer
 }
 
 // 全局音频控制器
@@ -171,7 +121,7 @@ class AudioController {
   /**
    * 播放音频数据
    */
-  async playAudioBuffer(audioBuffer: ArrayBuffer): Promise<void> {
+  async playAudioBuffer(audioBuffer: ArrayBuffer, playbackRate = 1): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
         // 如果已经在播放，先停止
@@ -188,7 +138,8 @@ class AudioController {
             }
 
             this.source = this.audioContext.createBufferSource()
-            this.source.buffer = decodedData
+            this.source.playbackRate.value = playbackRate
+      this.source.buffer = decodedData
             this.source.connect(this.audioContext.destination)
             
             this.source.onended = () => {
@@ -319,11 +270,11 @@ export async function textToSpeechAndPlay(
     stopCurrentAudio()
     stopSystemVoice()
     
-    const audioBuffer = await fetchAudioSpeech(text, customVoice, customSpeed)
+    const audioBuffer = await fetchAudioSpeech(text, customVoice)
     
     // 创建新的音频控制器
     currentAudioController = new AudioController(onPlayingChange)
-    await currentAudioController.playAudioBuffer(audioBuffer)
+    await currentAudioController.playAudioBuffer(audioBuffer, customSpeed ?? 1)
   } catch (error) {
     console.error('朗读失败:', error)
     onPlayingChange?.(false)
@@ -368,91 +319,23 @@ export interface AudioTranscriptionResponse {
 export { NO_TRANSCRIPTION_MESSAGE }
 
 export async function transcribeRecording(audioBlob: Blob): Promise<string> {
-  const { sttModel } = useSettingStore.getState()
-
-  if (!sttModel) {
-    return ''
-  }
-
   return fetchAudioTranscription(audioBlob)
 }
 
-function getAudioFileName(audioBlob: Blob): string {
-  const mimeType = audioBlob.type.toLowerCase()
-
-  if (mimeType.includes('wav')) return 'audio.wav'
-  if (mimeType.includes('mpeg') || mimeType.includes('mp3')) return 'audio.mp3'
-  if (mimeType.includes('mp4') || mimeType.includes('m4a')) return 'audio.mp4'
-  if (mimeType.includes('ogg')) return 'audio.ogg'
-  if (mimeType.includes('flac')) return 'audio.flac'
-  if (mimeType.includes('aac')) return 'audio.aac'
-
-  return 'audio.webm'
-}
-
-/**
- * 调用STT模型将音频转换为文本
- */
 export async function fetchAudioTranscription(audioBlob: Blob): Promise<string> {
-  const { aiModelList, sttModel } = useSettingStore.getState()
-  
-  if (!sttModel) {
-    throw new Error('未配置语音识别模型')
-  }
-
-  // 查找STT模型配置
-  let sttConfig = null
-  
-  // 在新的数据结构中，需要找到包含指定模型ID的配置
-  for (const config of aiModelList) {
-    // 检查新的 models 数组结构
-    if (config.models && config.models.length > 0) {
-      const targetModel = config.models.find(model => 
-        model.modelType === 'stt' && (model.id === sttModel || `${config.key}-${model.id}` === sttModel)
-      )
-      if (targetModel) {
-        // 返回合并了模型配置的 AiConfig
-        sttConfig = {
-          ...config,
-          model: targetModel.model,
-          modelType: targetModel.modelType
-        }
-        break
-      }
-    } else {
-      // 向后兼容：处理旧的单模型结构
-      if (config.key === sttModel && config.modelType === 'stt') {
-        sttConfig = config
-        break
-      }
-    }
-  }
-  
-  if (!sttConfig) {
-    throw new Error('未找到语音识别模型配置')
-  }
-
-  if (!sttConfig.baseURL || !sttConfig.apiKey) {
-    throw new Error('语音识别模型配置不完整')
-  }
-
-  try {
-    const result = await invokeAiMultipart<AudioTranscriptionResponse>({
-      config: await resolveAiRequestConfig(sttConfig),
-      path: '/audio/transcriptions',
-      fileFieldName: 'file',
-      fields: {
-        model: sttConfig.model || 'FunAudioLLM/SenseVoiceSmall'
-      },
-      file: {
-        bytes: await blobToBytes(audioBlob),
-        fileName: getAudioFileName(audioBlob),
-        contentType: audioBlob.type || 'audio/webm',
-      }
-    })
-    return result.text
-  } catch (error) {
-    console.error('语音识别错误:', error)
-    throw error
-  }
+  const scope = requireNoteGenScope()
+  const wav = audioBlob.type === 'audio/wav' ? audioBlob : await convertToWav(audioBlob)
+  if (wav.type !== 'audio/wav') throw new Error('The recording could not be converted to WAV.')
+  scope.signal.throwIfAborted()
+  const submitted = await scope.client.ai.scenarioJobs.submit({
+    type: 'speech-transcribe', language: '', prompt: '', responseFormat: '',
+    mimeType: 'audio/wav', audioSource: { type: 'bytes', bytes: new Uint8Array(await wav.arrayBuffer()) },
+  })
+  const result = await observeRuntimeSpeechTranscribe({
+    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai) }, jobId: submitted.job.jobId,
+    signal: scope.signal, cancelSignal: scope.signal, abortReason: 'NoteGen session ended',
+  })
+  if (!result.ok) throw result.error
+  scope.signal.throwIfAborted()
+  return result.output.transcription?.text ?? result.output.text
 }

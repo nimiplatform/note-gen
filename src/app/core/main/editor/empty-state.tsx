@@ -4,8 +4,9 @@ import { PluginEmbeddedView, useEmbeddedPluginViews } from '@/components/plugins
 import { FileText, MessageSquareText, Search, FolderOpen, GripVertical, SlidersHorizontal } from 'lucide-react'
 import useArticleStore from '@/stores/article'
 import { useTranslations } from 'next-intl'
-import { open } from '@tauri-apps/plugin-dialog'
-import { Store } from '@tauri-apps/plugin-store'
+import { toast } from '@/hooks/use-toast'
+import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
+import { Store } from '@/lib/nimi/preferences'
 import Image from 'next/image'
 import emitter from '@/lib/emitter'
 import { useEffect, useState } from 'react'
@@ -27,7 +28,6 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import useShortcutStore from '@/stores/shortcut'
-import useSettingStore from '@/stores/setting'
 import { useInitialSetupStore } from '@/stores/initial-setup'
 import { useSidebarStore } from '@/stores/sidebar'
 import { ONBOARDING_STEP_ORDER, type OnboardingProgress } from './onboarding-state'
@@ -191,7 +191,6 @@ export function EmptyState({
   const t = useTranslations('article.emptyState')
   const setupText = useTranslations('initialSetup')
   const { shortcuts } = useShortcutStore()
-  const { setWorkspacePath } = useSettingStore()
   const [textRecordShortcut, setTextRecordShortcut] = useState('')
   const [preferences, setPreferences] = useState(DEFAULT_NEW_TAB_PREFERENCES)
   const pluginPanels = useEmbeddedPluginViews('new-tab')
@@ -313,17 +312,12 @@ export function EmptyState({
 
   const handleOpenWorkspace = async () => {
     try {
-      const selected = await open({
-        directory: true,
-        multiple: false,
-        title: '选择工作区目录'
-      })
-      
-      if (selected && typeof selected === 'string') {
-        await setWorkspacePath(selected)
-        // 重新加载页面以应用新工作区
-        window.location.reload()
+      if (process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) {
+        toast({ title: t('actions.openWorkspace.title'), description: navigator.language.startsWith('zh') ? '请在主 PC 的 NoteGen 中选择工作区。' : 'Select your workspace in NoteGen on your primary PC.' })
+        return
       }
+      const result = await invokeShell<{selected: boolean}>('note.select-workspace', {})
+      if (result.selected) window.location.reload()
     } catch (error) {
       console.error('Failed to open workspace:', error)
     }

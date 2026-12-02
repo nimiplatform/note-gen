@@ -3,7 +3,8 @@ import { DirTree } from "@/stores/article";
 import { computedParentPath } from "@/lib/path";
 import { Copy } from "lucide-react"
 import { Kbd } from "@/components/ui/kbd"
-import { BaseDirectory, mkdir, readDir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { BaseDirectory } from '@tauri-apps/plugin-fs'
+import { mkdir, readDir, readTextFile, writeTextFile } from '@/lib/nimi/workspace-files';
 import { toast } from "@/hooks/use-toast";
 
 interface DuplicateFolderProps {

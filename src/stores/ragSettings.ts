@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import { toast } from '@/hooks/use-toast';
 import { DEFAULT_EXCLUDED_RAG_PATHS } from '@/lib/rag-retrieval-policy';
 import { invalidateWorkspaceBM25 } from '@/lib/bm25-workspace-index';

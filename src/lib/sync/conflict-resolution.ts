@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { confirm } from '@tauri-apps/plugin-dialog'
 import { getCurrentSyncContext, getSyncMetadataKey } from '@/lib/sync/sync-context'
 

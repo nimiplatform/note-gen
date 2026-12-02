@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import bundledPolicy from '../../../config/notegen-model-policy.json'
 import { fetchNoteGenModelPolicy } from '@/lib/config-center/client'
 

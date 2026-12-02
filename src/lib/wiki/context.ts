@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getDb } from '@/db'
 import { getWorkspacePath, getDefaultArticleAbsolutePath } from '@/lib/workspace'
 import { getOptionalSyncRepoName, getDataSyncRepoName } from '@/lib/sync/repo-utils'

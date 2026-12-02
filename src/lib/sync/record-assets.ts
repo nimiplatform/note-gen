@@ -1,5 +1,5 @@
 import { BaseDirectory, exists, mkdir, readFile, writeFile } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import emitter from '@/lib/emitter'
 import { getRecordInlineImagePath, getRecordInlineImagePaths } from '@/lib/record-inline-images'
 import { recordSyncTiming } from './sync-timing'

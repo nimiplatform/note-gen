@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 import type { CloudFolderObject } from './cloud-folder'
 import type { CloudFolderConfig } from '@/types/sync'

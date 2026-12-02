@@ -31,6 +31,8 @@ pub struct VectorDocument {
     filename: String,
     chunk_id: i64,
     content: String,
+    #[serde(default)]
+    space_id: Option<String>,
     embedding: String,
     // Sync snapshots accept JS timestamps with fractional milliseconds.
     updated_at: f64,
@@ -45,8 +47,8 @@ pub async fn read_vector_documents(
     let pool = record_database_pool(&databases).await?;
     let with_id = filename.is_some();
     let query = match filename {
-        Some(key) => sqlx::query("SELECT id, filename, chunk_id, content, embedding, CAST(updated_at AS REAL) AS updated_at FROM vector_documents WHERE filename = ? ORDER BY chunk_id").bind(key),
-        None => sqlx::query("SELECT id, filename, chunk_id, content, embedding, CAST(updated_at AS REAL) AS updated_at FROM vector_documents ORDER BY filename, chunk_id"),
+        Some(key) => sqlx::query("SELECT id, filename, chunk_id, content, space_id, embedding, CAST(updated_at AS REAL) AS updated_at FROM vector_documents WHERE filename = ? ORDER BY chunk_id").bind(key),
+        None => sqlx::query("SELECT id, filename, chunk_id, content, space_id, embedding, CAST(updated_at AS REAL) AS updated_at FROM vector_documents ORDER BY filename, chunk_id"),
     };
     let mut rows = query.fetch(&pool);
     let mut documents = Vec::new();
@@ -67,6 +69,7 @@ pub async fn read_vector_documents(
         documents.push(VectorDocument {
             id: with_id.then(|| row.get("id")),
             filename: row.get("filename"),
+            space_id: row.get("space_id"),
             chunk_id: row.get("chunk_id"),
             content: row.get("content"),
             embedding,
@@ -103,9 +106,9 @@ pub async fn write_vector_documents(
         query.execute(&mut *tx).await.map_err(|e| e.to_string())?;
     }
     let insert = if matches!(operation, VectorWrite::Upsert) {
-        "INSERT INTO vector_documents(filename, chunk_id, content, embedding, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(filename, chunk_id) DO UPDATE SET content=excluded.content, embedding=excluded.embedding, updated_at=excluded.updated_at"
+        "INSERT INTO vector_documents(filename, chunk_id, content, embedding, updated_at, space_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(filename, chunk_id) DO UPDATE SET content=excluded.content, embedding=excluded.embedding, updated_at=excluded.updated_at, space_id=excluded.space_id"
     } else {
-        "INSERT INTO vector_documents(filename, chunk_id, content, embedding, updated_at) VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO vector_documents(filename, chunk_id, content, embedding, updated_at, space_id) VALUES (?, ?, ?, ?, ?, ?)"
     };
     for doc in documents {
         let filename = match &operation {
@@ -123,6 +126,7 @@ pub async fn write_vector_documents(
         };
         query
             .bind(doc.updated_at)
+            .bind(doc.space_id)
             .execute(&mut *tx)
             .await
             .map_err(|e| e.to_string())?;
@@ -188,6 +192,7 @@ pub struct SimilarVectorDocument {
 pub async fn search_vector_documents(
     databases: State<'_, DbInstances>,
     query_embedding: Vec<f64>,
+    space_id: String,
     limit: usize,
     threshold: f64,
     filenames: Option<Vec<String>>,
@@ -199,9 +204,10 @@ pub async fn search_vector_documents(
     // Rank embeddings and read their winning text from the same SQLite snapshot.
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
     let query = match filenames {
-        Some(keys) => sqlx::query("SELECT id, embedding FROM vector_documents WHERE filename IN (SELECT value FROM json_each(?))")
+        Some(keys) => sqlx::query("SELECT id, embedding FROM vector_documents WHERE space_id = ? AND filename IN (SELECT value FROM json_each(?))")
+            .bind(&space_id)
             .bind(serde_json::to_string(&keys).map_err(|e| e.to_string())?),
-        None => sqlx::query("SELECT id, embedding FROM vector_documents"),
+        None => sqlx::query("SELECT id, embedding FROM vector_documents WHERE space_id = ?").bind(&space_id),
     };
     let query_norm = query_embedding.iter().map(|n| n * n).sum::<f64>().sqrt();
     let mut best: Vec<(i64, f64)> = Vec::new();

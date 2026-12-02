@@ -4,7 +4,7 @@ import { ModelSelect } from "../components/model-select";
 import { Gauge, Volume2, Mic } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { useState, useEffect } from "react";
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import useSettingStore from "@/stores/setting";
 import { ResponsiveSelect } from "@/components/responsive-select";
 import type { SpeechMode } from '@/lib/speech/types';

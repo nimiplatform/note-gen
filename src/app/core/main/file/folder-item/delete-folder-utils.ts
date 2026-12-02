@@ -1,5 +1,6 @@
-import { exists, remove } from "@tauri-apps/plugin-fs";
-import { Store } from "@tauri-apps/plugin-store";
+import { remove } from '@tauri-apps/plugin-fs'
+import { exists } from '@/lib/nimi/workspace-files';
+import { Store } from "@/lib/nimi/preferences";
 import type { DirTree } from "@/stores/article";
 import type { CloudFolderConfig, S3Config, SyncPlatform, WebDAVConfig } from "@/types/sync";
 import { computedParentPath, getCurrentFolder } from "@/lib/path";

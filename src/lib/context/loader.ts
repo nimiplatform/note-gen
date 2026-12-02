@@ -5,7 +5,7 @@ import {
 } from '@/db/memories'
 import { getMemoryPolicy } from '@/db/memory-policy'
 import { estimateTokens } from '@/lib/ai/token-counter'
-import { fetchEmbedding, getEmbeddingModelDescriptor } from '@/lib/ai/embedding'
+import { fetchEmbedding } from '@/lib/ai/embedding'
 import { getMemoryCacheVersion } from '@/lib/memory/cache-version'
 import { getWorkspacePath } from '@/lib/workspace'
 
@@ -168,20 +168,17 @@ class MemoryContextService {
       )
     )
     const relevantMemories = memories.filter(memory => memory.applyMode === 'relevant')
-    const embeddingDescriptor = query && relevantMemories.some(memory => memory.embedding)
-      ? await getEmbeddingModelDescriptor()
-      : null
-    const queryEmbedding = embeddingDescriptor
+    const queryEmbedding = query && relevantMemories.some(memory => memory.embedding)
       ? await fetchEmbedding(query, { silent: true })
       : null
 
     const ranked = memories.map(memory => {
       const lexical = query ? lexicalScore(query, memory.content) : 0
       let vector = 0
-      if (queryEmbedding && memory.embedding) {
+      if (queryEmbedding && memory.embeddingModel === queryEmbedding.spaceId && memory.embedding) {
         try {
           vector = cosineSimilarity(
-            queryEmbedding,
+            queryEmbedding.vector,
             JSON.parse(memory.embedding) as number[]
           )
         } catch {

@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 import { getOptionalSyncRepoName } from './repo-utils'
 import { getGiteaConnection } from './gitea-connection'

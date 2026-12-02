@@ -4,7 +4,7 @@
   "version": "0.40.1",
   "identifier": "com.codexu.NoteGen",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "pnpm dev:upstream",
     "devUrl": "http://localhost:3456",
     "beforeBuildCommand": "pnpm build",
     "frontendDist": "../out"

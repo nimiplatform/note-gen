@@ -1,7 +1,7 @@
 import emitter from '@/lib/emitter'
 import { getDb, executeRecordTransaction, type RecordStatement } from "./index"
 import { normalizeTagName } from './tags'
-import { BaseDirectory, exists, mkdir, remove } from "@tauri-apps/plugin-fs"
+import { BaseDirectory, exists, remove } from "@tauri-apps/plugin-fs"
 import { insertActivityEvent } from './activity'
 import { truncateActivityText } from '@/lib/activity/events'
 import { enqueueAutoDataSync } from '@/lib/sync/auto-data-sync-queue'
@@ -197,21 +197,6 @@ function reconcileRecordKnowledgeIndex() {
 }
 
 
-// 创建 marks 表
-export async function initMarksDb() {
-  const isExist = await exists('screenshot', { baseDir: BaseDirectory.AppData})
-  if (!isExist) {
-    await mkdir('screenshot', { baseDir: BaseDirectory.AppData})
-  }
-  const isImageDirExist = await exists('image', { baseDir: BaseDirectory.AppData })
-  if (!isImageDirExist) {
-    await mkdir('image', { baseDir: BaseDirectory.AppData })
-  }
-  const isRecordingDirExist = await exists('recordings', { baseDir: BaseDirectory.AppData })
-  if (!isRecordingDirExist) {
-    await mkdir('recordings', { baseDir: BaseDirectory.AppData })
-  }
-}
 
 export async function getMarks(id: number) {
   const db = await getDb();

@@ -1,4 +1,5 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { readNimiModelChoices } from '@/lib/nimi/model-choices'
+import { Store } from '@/lib/nimi/preferences'
 import { emit } from '@tauri-apps/api/event'
 import { create } from 'zustand'
 import { getVersion } from '@tauri-apps/api/app'
@@ -8,14 +9,11 @@ import { GiteaInstanceType } from '@/lib/sync/gitea.types'
 import { getGiteaConnection, giteaLegacyConnectionKeys, setGiteaEndpoint, setGiteaToken, type GiteaConnection } from '@/lib/sync/gitea-connection'
 import { SyncStateEnum } from '@/lib/sync/github.types'
 import useSyncStore from './sync'
-import { noteGenDefaultModels, noteGenModelKeys } from '@/app/model-config'
 import { CustomThemeColors } from '@/types/theme'
 import { applyThemeColors, removeThemeColors } from '@/lib/theme-utils'
 import { getNormalizedImageHosting } from '@/lib/image-hosting-config'
 import { normalizeSpeechMode } from '@/lib/speech/preferences'
 import type { SpeechMode } from '@/lib/speech/types'
-import { applyNoteGenDefaultConfig, loadNoteGenDefaultConfig } from '@/lib/ai/notegen-default-models-runtime'
-import { excludeBuiltInOpenAIProviders, isMainlandChinaAppStore } from '@/lib/ai/storefront-policy'
 import { enqueueAutoDataSync, isAutoDataSyncApplyingRemote } from '@/lib/sync/auto-data-sync-queue'
 import type { InitialDataSyncStrategy } from '@/lib/sync/auto-data-sync-queue'
 import { shouldExcludeFromSync } from '@/config/sync-exclusions'
@@ -811,156 +809,14 @@ const useSettingStore = create<SettingState>((set, get) => ({
       set({ useImageRepo: savedUseImageRepo })
     }
 
-    // 初始化默认的NoteGen模型配置
-    const storedAiModelList = (await store.get('aiModelList') as AiConfig[]) || []
-    const existingAiModelList = await isMainlandChinaAppStore()
-      ? excludeBuiltInOpenAIProviders(storedAiModelList)
-      : storedAiModelList
-    const hasNoteGenModels = existingAiModelList.some(config => 
-      config.key === 'note-gen-free' || 
-      noteGenModelKeys.includes(config.key) ||
-      config.models?.some(model => noteGenModelKeys.includes(model.id))
-    )
-    
-    const noteGenDefaultConfig = await loadNoteGenDefaultConfig(noteGenDefaultModels[0])
-    const finalAiModelList = applyNoteGenDefaultConfig(existingAiModelList, noteGenDefaultConfig)
-    if (JSON.stringify(finalAiModelList) !== JSON.stringify(existingAiModelList)) {
-      await store.set('aiModelList', finalAiModelList)
-      set({ aiModelList: finalAiModelList })
-    }
-
-    // 检查是否设置了主要模型，如果没有且存在note-gen-chat，则设置为主要模型
-    const currentPrimaryModel = await store.get('primaryModel') as string
-    const hasNoteGenChat = finalAiModelList.some(config => 
-      config.models?.some(model => model.id === 'note-gen-chat') || config.key === 'note-gen-chat'
-    )
-    
-    if (!currentPrimaryModel && hasNoteGenChat) {
-      const noteGenFreeConfig = finalAiModelList.find(config => config.key === 'note-gen-free')
-      if (noteGenFreeConfig?.models?.some(model => model.id === 'note-gen-chat')) {
-        await store.set('primaryModel', 'note-gen-chat')
-        set({ primaryModel: 'note-gen-chat' })
-      } else {
-        await store.set('primaryModel', 'note-gen-chat')
-        set({ primaryModel: 'note-gen-chat' })
-      }
-    }
-
-    // 检查是否设置了嵌入模型，如果没有且存在note-gen-embedding，则设置为默认嵌入模型
-    const currentEmbeddingModel = await store.get('embeddingModel') as string
-    const hasNoteGenEmbedding = finalAiModelList.some(config => 
-      config.models?.some(model => model.id === 'note-gen-embedding') || config.key === 'note-gen-embedding'
-    )
-    
-    if (!currentEmbeddingModel && hasNoteGenEmbedding) {
-      const noteGenFreeConfig = finalAiModelList.find(config => config.key === 'note-gen-free')
-      if (noteGenFreeConfig?.models?.some(model => model.id === 'note-gen-embedding')) {
-        await store.set('embeddingModel', 'note-gen-embedding')
-        set({ embeddingModel: 'note-gen-embedding' })
-      } else {
-        await store.set('embeddingModel', 'note-gen-embedding')
-        set({ embeddingModel: 'note-gen-embedding' })
-      }
-    }
-
-    // 检查是否设置了TTS模型，如果没有且存在note-gen-tts，则设置为默认TTS模型
-    const currentAudioModel = await store.get('audioModel') as string
-    const hasNoteGenTTS = finalAiModelList.some(config => 
-      config.models?.some(model => model.modelType === 'tts') || config.modelType === 'tts'
-    )
-    
-    if (!currentAudioModel && hasNoteGenTTS) {
-      // 查找第一个可用的TTS模型
-      for (const config of finalAiModelList) {
-        if (config.models && config.models.length > 0) {
-          const ttsModel = config.models.find(model => model.modelType === 'tts')
-          if (ttsModel) {
-            await store.set('audioModel', `${config.key}-${ttsModel.id}`)
-            set({ audioModel: `${config.key}-${ttsModel.id}` })
-            break
-          }
-        } else if (config.modelType === 'tts') {
-          await store.set('audioModel', config.key)
-          set({ audioModel: config.key })
-          break
-        }
-      }
-    }
-
-    // 检查是否设置了STT模型，如果没有且存在note-gen-stt，则设置为默认STT模型
-    const currentSttModel = await store.get('sttModel') as string
-    const hasNoteGenSTT = finalAiModelList.some(config => 
-      config.models?.some(model => model.modelType === 'stt') || config.modelType === 'stt'
-    )
-    
-    if (!currentSttModel && hasNoteGenSTT) {
-      // 查找第一个可用的STT模型
-      for (const config of finalAiModelList) {
-        if (config.models && config.models.length > 0) {
-          const sttModel = config.models.find(model => model.modelType === 'stt')
-          if (sttModel) {
-            await store.set('sttModel', `${config.key}-${sttModel.id}`)
-            set({ sttModel: `${config.key}-${sttModel.id}` })
-            break
-          }
-        } else if (config.modelType === 'stt') {
-          await store.set('sttModel', config.key)
-          set({ sttModel: config.key })
-          break
-        }
-      }
-    }
+    const modelFields = await readNimiModelChoices()
+    set(modelFields)
 
     const currentTextToSpeechMode = await store.get('textToSpeechMode')
     set({ textToSpeechMode: normalizeSpeechMode(currentTextToSpeechMode) })
 
     const currentSpeechToTextMode = await store.get('speechToTextMode')
     set({ speechToTextMode: normalizeSpeechMode(currentSpeechToTextMode) })
-
-    // 检查并初始化其他模型类型
-    const modelTypes = [
-      { storeKey: 'completionModel', modelType: 'chat' },
-      { storeKey: 'markDescModel', modelType: 'chat' },
-      { storeKey: 'commitModel', modelType: 'chat' }
-    ]
-
-    for (const { storeKey, modelType } of modelTypes) {
-      const currentModel = await store.get(storeKey) as string
-      if (!currentModel) {
-        // 查找第一个可用的聊天模型作为默认值
-        const noteGenFreeConfig = finalAiModelList.find(config => config.key === 'note-gen-free')
-        if (noteGenFreeConfig?.models?.some(model => model.id === 'note-gen-chat' && model.modelType === modelType)) {
-          await store.set(storeKey, 'note-gen-chat')
-          set({ [storeKey]: 'note-gen-chat' })
-        } else {
-          // 查找其他可用的聊天模型
-          for (const config of finalAiModelList) {
-            if (config.models && config.models.length > 0) {
-              const chatModel = config.models.find(model => model.modelType === modelType)
-              if (chatModel) {
-                await store.set(storeKey, `${config.key}-${chatModel.id}`)
-                set({ [storeKey]: `${config.key}-${chatModel.id}` })
-                break
-              }
-            } else if (config.modelType === modelType || !config.modelType) {
-              await store.set(storeKey, config.key)
-              set({ [storeKey]: config.key })
-              break
-            }
-          }
-        }
-      }
-    }
-
-    // Migrate previous built-in chat choices to the single NoteGen chat entry.
-    for (const field of ['primaryModel', 'editorModel', 'placeholderModel', 'imageMethodModel', 'completionModel', 'markDescModel', 'commitModel']) {
-      const selected = await store.get<string>(field)
-      if (selected && (selected.startsWith('note-gen-limited') || selected.startsWith('note-gen-free-note-gen-limited') || selected === 'note-gen-free-chat' || selected === 'note-gen-free-note-gen-free-chat' || selected === 'note-gen-vlm' || selected === 'note-gen-free-note-gen-vlm')) {
-        await store.set(field, 'note-gen-chat')
-        set({ [field]: 'note-gen-chat' })
-      }
-    }
-    await store.save()
 
     const hydratedSettings: Record<string, unknown> = {}
     const storedPromptExtension = await store.get<string>('agentSystemPromptExtension')
@@ -975,15 +831,12 @@ const useSettingStore = create<SettingState>((set, get) => ({
     hydratedSettings.systemPrompt = promptExtension
 
     await Promise.all(Object.entries(get()).map(async ([key, value]) => {
-      if (key === 'systemPrompt' || giteaSettingsViewKeys.has(key)) return
+      if (key === 'systemPrompt' || key in modelFields || giteaSettingsViewKeys.has(key)) return
       const res = await store.get(key)
 
       if (typeof value === 'function') return
       if (res !== undefined && key !== 'version') {
-        if (key === 'aiModelList' && hasNoteGenModels) {
-          // 如果已经有NoteGen模型，使用存储的配置
-          hydratedSettings[key] = res as AiConfig[]
-        } else if (key === 'recordToolbarConfig') {
+        if (key === 'recordToolbarConfig') {
           // 确保包含所有工具，如果缺少新工具则自动添加
           const storedConfig = res as RecordToolbarItem[]
           const defaultConfig = value as RecordToolbarItem[]

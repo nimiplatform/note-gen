@@ -1,7 +1,6 @@
 import { fetch as httpFetch } from '@tauri-apps/plugin-http'
-import type { AiConfig, WebSearchProvider } from '@/app/core/setting/config'
+import type { WebSearchProvider } from '@/app/core/setting/config'
 import { getAISettings } from '@/lib/ai/utils'
-import { invokeAiJson, resolveAiRequestConfig } from '@/lib/ai/tauri-client'
 import { capturePublicWebPage } from '@/lib/web-capture/service'
 import type { WebPageResponse, WebSearchResponse, WebSearchSource } from './types'
 import { normalizeWebSearchProviderOrder } from './settings'
@@ -15,7 +14,6 @@ const MAX_SEARCH_RESULTS = 8
 const MAX_BASIC_ENGINE_RESULTS = 10
 const BASIC_SEARCH_CONCURRENCY = 3
 const BASIC_SEARCH_TIMEOUT_MS = 8_000
-const unsupportedNativeSearch = new Set<string>()
 
 type UnknownRecord = Record<string, unknown>
 
@@ -40,14 +38,6 @@ function firstString(record: UnknownRecord | undefined, keys: string[]): string 
     if (value) return value
   }
   return ''
-}
-
-function getHostname(value: string): string {
-  try {
-    return new URL(value).hostname
-  } catch {
-    return value
-  }
 }
 
 function normalizeSources(sources: WebSearchSource[], limit = MAX_SEARCH_RESULTS): WebSearchSource[] {
@@ -106,104 +96,6 @@ async function fetchJson(
   } finally {
     timeout.dispose()
   }
-}
-
-function nativeSearchKey(config: AiConfig) {
-  return `${config.baseURL || ''}::${config.model || ''}`
-}
-
-function parseNativeSearchResponse(payload: unknown, query: string): WebSearchResponse | null {
-  const root = asRecord(payload)
-  if (!root) return null
-
-  const sources: WebSearchSource[] = []
-  const textParts: string[] = []
-
-  for (const outputItem of asArray(root.output)) {
-    const output = asRecord(outputItem)
-    if (!output) continue
-
-    const action = asRecord(output.action)
-    for (const rawSource of asArray(action?.sources)) {
-      const source = asRecord(rawSource)
-      const url = firstString(source, ['url'])
-      if (url) {
-        sources.push({
-          title: firstString(source, ['title', 'name']) || getHostname(url),
-          url,
-        })
-      }
-    }
-
-    for (const rawContent of asArray(output.content)) {
-      const content = asRecord(rawContent)
-      if (!content) continue
-      const text = firstString(content, ['text'])
-      if (text) textParts.push(text)
-
-      for (const rawAnnotation of asArray(content.annotations)) {
-        const annotation = asRecord(rawAnnotation)
-        const citation = asRecord(annotation?.url_citation) || annotation
-        const url = firstString(citation, ['url'])
-        if (url) {
-          sources.push({
-            title: firstString(citation, ['title']) || getHostname(url),
-            url,
-          })
-        }
-      }
-    }
-  }
-
-  const answer = firstString(root, ['output_text']) || textParts.join('\n').trim()
-  const normalizedSources = normalizeSources(sources)
-  if (!answer && normalizedSources.length === 0) return null
-
-  return {
-    query,
-    provider: 'native',
-    answer: answer || undefined,
-    sources: normalizedSources,
-  }
-}
-
-async function searchWithNativeModel(
-  config: AiConfig,
-  query: string,
-  signal?: AbortSignal
-): Promise<WebSearchResponse | null> {
-  const cacheKey = nativeSearchKey(config)
-  if (!config.baseURL || !config.model || unsupportedNativeSearch.has(cacheKey)) return null
-
-  const timeout = createTimeoutSignal(signal, SEARCH_TIMEOUT_MS)
-  try {
-    const requestConfig = await resolveAiRequestConfig(config)
-    const payload = await invokeAiJson<unknown>({
-      config: requestConfig,
-      path: '/responses',
-      method: 'POST',
-      body: {
-        model: config.model,
-        input: query,
-        tools: [{ type: 'web_search' }],
-        tool_choice: 'auto',
-      },
-    }, timeout.signal)
-    const parsed = parseNativeSearchResponse(payload, query)
-    if (parsed) return parsed
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    if (/404|not found|unsupported|not support|unknown (?:endpoint|tool|parameter)|不支持|不存在/i.test(message)) {
-      unsupportedNativeSearch.add(cacheKey)
-      return null
-    }
-    throw error
-  } finally {
-    timeout.dispose()
-  }
-
-  unsupportedNativeSearch.add(cacheKey)
-  return null
 }
 
 function sourceFromRecord(
@@ -566,16 +458,6 @@ export async function searchWeb(
     const config = await getAISettings()
     if (!config?.enableWebSearch) {
       throw new Error('Web search is not enabled for the current model')
-    }
-
-    if (config.enableNativeWebSearch !== false && !excludedProviders.has('native')) {
-      try {
-        const nativeResult = await searchWithNativeModel(config, normalizedQuery, totalTimeout.signal)
-        if (nativeResult) return nativeResult
-      } catch {
-        // A reachable but temporarily failing native search must not prevent the
-        // user-configured or local fallback providers from running.
-      }
     }
 
     if (config.enableThirdPartyWebSearch !== false) {

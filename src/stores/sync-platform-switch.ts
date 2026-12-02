@@ -1,7 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import useSettingStore from './setting'
 import useSyncStore from './sync'
 import emitter from '@/lib/emitter'

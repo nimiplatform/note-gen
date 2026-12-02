@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { isWikiSyncFile, WIKI_SYNC_COMMIT_MESSAGE } from './commit-message'
 import { fetch, Proxy } from '@tauri-apps/plugin-http'
 import { readTextFile } from '@tauri-apps/plugin-fs'

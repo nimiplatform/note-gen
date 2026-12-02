@@ -1,7 +1,7 @@
 'use client'
 
 import { invoke } from '@tauri-apps/api/core'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { useEffect, useState } from 'react'
 
 const IMAGE_LOAD_TIMEOUT_MS = 5000

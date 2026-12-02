@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import type { AiConfig, ModelConfig } from '@/app/core/setting/config'
 import useChatStore from '@/stores/chat'
 import useSettingStore from '@/stores/setting'
@@ -24,7 +24,6 @@ export function collectGroupedChatModels(aiModelList?: AiConfig[]) {
   const models: GroupedChatModel[] = []
 
   for (const config of aiModelList || []) {
-    if (!config.baseURL) continue
 
     if (config.models?.length) {
       for (const model of config.models) {

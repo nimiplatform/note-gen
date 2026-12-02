@@ -187,7 +187,7 @@ export class CommunityPluginRuntime {
     try {
       // Built separately: Next 15 Turbopack otherwise emits raw TypeScript as an asset.
       // Use the browser constructor so Turbopack leaves this public asset URL intact.
-      const worker = new window.Worker('/plugin-runtime.js', {
+      const worker = new window.Worker((process.env.NEXT_PUBLIC_NOTEGEN_ASSET_PREFIX ?? '') + '/plugin-runtime.js', {
         type: 'module',
         name: `notegen-plugin:${this.plugin.manifest.id}`,
       })

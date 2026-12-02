@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { BaseDirectory, exists, lstat, mkdir, readFile, readTextFile, writeFile } from '@tauri-apps/plugin-fs'
 import { join } from '@tauri-apps/api/path'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { executeRecordTransaction, getDb } from '@/db'
 import { isBM25CacheFile } from '@/config/sync-exclusions'
 import { SelfHostedApiError } from './client'

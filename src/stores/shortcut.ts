@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { isRegistered, register, unregister } from '@tauri-apps/plugin-global-shortcut'
 import { globalShortcutIdentity, normalizeGlobalShortcut } from '@/lib/global-shortcut'
 import emitter from '@/lib/emitter'

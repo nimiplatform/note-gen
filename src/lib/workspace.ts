@@ -1,6 +1,6 @@
 import { BaseDirectory } from '@tauri-apps/plugin-fs'
-import { appDataDir, join } from '@tauri-apps/api/path'
-import { Store } from '@tauri-apps/plugin-store'
+import { appDataDir, join } from '@/lib/nimi/workspace-files'
+import { Store } from '@/lib/nimi/preferences'
 import { resolveManagedWorkspacePath } from '@/lib/managed-workspace'
 
 function normalizeFsPath(path: string): string {

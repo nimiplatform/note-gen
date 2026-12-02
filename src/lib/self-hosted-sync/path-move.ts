@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { executeRecordTransaction, getDb, type RecordStatement } from '@/db'
 import { isBM25CacheFile } from '@/config/sync-exclusions'
 import { getDefaultArticleAbsolutePath, getWorkspacePath } from '@/lib/workspace'

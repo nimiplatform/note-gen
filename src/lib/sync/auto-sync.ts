@@ -1,7 +1,7 @@
 import { getWorkspacePathMoveContext, retryWorkspacePathMoves, runWorkspacePathPullWrite } from './workspace-path-moves'
 import { readVersionedWorkspaceFile } from './guarded-workspace-upload'
 import { normalizeRemoteVersion } from './remote-content-cache'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { fetch, Proxy } from '@tauri-apps/plugin-http'
 import { getFiles as getGithubFiles, getFileCommits as getGithubFileCommits } from '@/lib/sync/github'
 import { getFiles as getGiteeFiles, getFileCommits as getGiteeFileCommits } from '@/lib/sync/gitee'

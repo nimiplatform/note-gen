@@ -1,5 +1,5 @@
 import { fetch, type Proxy } from '@tauri-apps/plugin-http'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { GITLAB_INSTANCES, GitlabInstanceType } from './gitlab.types'
 import { getGiteaConnection, getGiteaEndpoint } from './gitea-connection'
 import { remoteRecord } from './directory-listing'

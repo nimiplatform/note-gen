@@ -1,6 +1,6 @@
 import emitter from '@/lib/emitter'
 import { getDb } from "./index"
-import { Store } from '@tauri-apps/plugin-store';
+import { Store } from '@/lib/nimi/preferences';
 import { enqueueAutoDataSync } from '@/lib/sync/auto-data-sync-queue'
 import { tagPathMatches } from '@/lib/record-tags'
 import { normalizeTagBoolean, invalidateLocalTagSyncIdentity } from '@/lib/tag-sync'

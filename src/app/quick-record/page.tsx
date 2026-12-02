@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { hasText, readText } from 'tauri-plugin-clipboard-api'
 import { useTranslations } from 'next-intl'
 import { ThemeProvider } from '@/components/theme-provider'

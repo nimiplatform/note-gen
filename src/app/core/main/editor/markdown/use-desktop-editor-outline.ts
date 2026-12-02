@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { useShallow } from 'zustand/react/shallow'
 import {
   DEFAULT_OUTLINE_WIDTH,

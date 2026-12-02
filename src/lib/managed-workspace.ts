@@ -1,6 +1,7 @@
-import { appDataDir, join } from '@tauri-apps/api/path'
-import { exists, lstat, mkdir } from '@tauri-apps/plugin-fs'
-import type { Store } from '@tauri-apps/plugin-store'
+import { appDataDir, join } from '@/lib/nimi/workspace-files'
+import { lstat } from '@tauri-apps/plugin-fs'
+import { exists, mkdir } from '@/lib/nimi/workspace-files'
+import type { Store } from '@/lib/nimi/preferences'
 import type { PlatformSwitchRecovery } from '@/lib/sync/platform-switch-recovery'
 
 // iOS exposes the same app container through both /var/mobile and

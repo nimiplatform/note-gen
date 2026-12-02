@@ -23,7 +23,7 @@ export async function transformChartInputsWithAI(
   signal?: AbortSignal
 ) {
   const aiConfig = await getEditorAISettings()
-  if (!aiConfig?.baseURL || !aiConfig.model) throw new Error('CHART_AI_NOT_CONFIGURED')
+  if (!aiConfig?.model) throw new Error('CHART_AI_NOT_CONFIGURED')
   const client = await createOpenAIClient(aiConfig)
   const prompt = `Find every independent dataset in the user's content and convert each one into a chart dataset.
 

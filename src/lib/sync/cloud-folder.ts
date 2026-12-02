@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { platform } from '@tauri-apps/plugin-os'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { Buffer } from 'buffer'
 import { isBM25CacheFile } from '@/config/sync-exclusions'
 import {

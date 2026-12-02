@@ -1,5 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
-import { BaseDirectory, exists } from '@tauri-apps/plugin-fs'
+import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
 
 // Device-local UI privacy only; never include this file in settings sync/export.
 const STORE_PATH = 'app-lock.json'
@@ -12,17 +11,21 @@ export interface AppLockCredential {
   hash: string
 }
 
-async function loadAppLockStore() {
-  const store = await Store.load(STORE_PATH, { autoSave: false })
-  // Store.load ignores disk parse errors. Reload explicitly to fail closed if
-  // an existing lock file is unreadable, rather than treating it as disabled.
-  if (await exists(STORE_PATH, { baseDir: BaseDirectory.AppData })) await store.reload()
-  return store
+type DeviceLock = { credential: AppLockCredential | null; rememberUntil: number | null }
+
+async function loadDeviceLock(): Promise<DeviceLock> {
+  if (!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) return invokeShell<DeviceLock>('notegen.lock.read', {})
+  const saved = localStorage.getItem(STORE_PATH)
+  return saved === null ? { credential: null, rememberUntil: null } : JSON.parse(saved)
+}
+
+async function saveDeviceLock(lock: DeviceLock) {
+  if (process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) localStorage.setItem(STORE_PATH, JSON.stringify(lock))
+  else await invokeShell('notegen.lock.write', lock)
 }
 
 export async function readAppLock(): Promise<AppLockCredential | null> {
-  const store = await loadAppLockStore()
-  const value = await store.get<unknown>('credential')
+  const value = (await loadDeviceLock()).credential
   if (value === undefined || value === null) return null
   if (typeof value !== 'object'
     || !('version' in value) || value.version !== 1
@@ -34,21 +37,13 @@ export async function readAppLock(): Promise<AppLockCredential | null> {
 }
 
 export async function isAppLockRemembered(): Promise<boolean> {
-  const store = await loadAppLockStore()
-  const expiresAt = await store.get<unknown>('rememberUntil')
+  const expiresAt = (await loadDeviceLock()).rememberUntil
   return typeof expiresAt === 'number' && Number.isFinite(expiresAt) && expiresAt > Date.now()
 }
 
 export async function setAppLockRemembered(remember: boolean): Promise<void> {
-  const store = await loadAppLockStore()
-  const previous = await store.get<number>('rememberUntil')
-  await store.set('rememberUntil', remember ? Date.now() + REMEMBER_DURATION_MS : null)
-  try {
-    await store.save()
-  } catch (error) {
-    await store.set('rememberUntil', previous ?? null)
-    throw error
-  }
+  const lock = await loadDeviceLock()
+  await saveDeviceLock({ ...lock, rememberUntil: remember ? Date.now() + REMEMBER_DURATION_MS : null })
 }
 
 function hex(bytes: Uint8Array): string {
@@ -67,21 +62,9 @@ export async function verifyAppLock(password: string, credential: AppLockCredent
 }
 
 export async function saveAppLock(password: string | null): Promise<void> {
-  const store = await loadAppLockStore()
-  const previous = await store.get<AppLockCredential | null>('credential')
-  const previousRememberUntil = await store.get<number | null>('rememberUntil')
   const salt = password === null ? '' : hex(crypto.getRandomValues(new Uint8Array(16)))
   const credential: AppLockCredential | null = password === null
     ? null
     : { version: 1, salt, hash: await derive(password, salt) }
-  await store.set('credential', credential)
-  await store.set('rememberUntil', null)
-  try {
-    await store.save()
-  } catch (error) {
-    // Do not report a failed save while retaining a different in-memory lock.
-    await store.set('credential', previous)
-    await store.set('rememberUntil', previousRememberUntil)
-    throw error
-  }
+  await saveDeviceLock({ credential, rememberUntil: null })
 }

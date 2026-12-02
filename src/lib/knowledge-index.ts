@@ -1,5 +1,6 @@
+import type { NoteEmbedding } from '@/lib/ai/embedding';
 import { invalidateKnowledgeLexicalCache } from '@/lib/knowledge-lexical-cache'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import {
   acknowledgeStructuredKnowledgeChange,
   deleteKnowledgeSource,
@@ -88,7 +89,7 @@ export async function indexKnowledgeDocument(document: KnowledgeSourceDocument):
     indexedHash: null,
   })
   try {
-    const embeddings: Array<number[] | null> = []
+    const embeddings: NoteEmbedding[] = []
     for (let offset = 0; offset < document.chunks.length; offset += 16) {
       embeddings.push(...await fetchEmbeddings(
         document.chunks.slice(offset, offset + 16).map(chunk => chunk.content)
@@ -105,7 +106,8 @@ export async function indexKnowledgeDocument(document: KnowledgeSourceDocument):
         filename: document.sourceKey,
         chunk_id: index,
         content: chunk.content,
-        embedding: JSON.stringify(embedding),
+        space_id: embedding.spaceId,
+        embedding: JSON.stringify(embedding.vector),
         updated_at: document.updatedAt,
         }] : []
       })

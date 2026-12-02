@@ -17,7 +17,7 @@ import { extractTitle } from "@/lib/markdown"
 import { getFilePathOptions, getWorkspacePath, getGenericPathOptions } from "@/lib/workspace"
 import useTagStore from "@/stores/tag"
 import { BaseDirectory, readDir, writeTextFile } from "@tauri-apps/plugin-fs"
-import { Store } from "@tauri-apps/plugin-store"
+import { Store } from "@/lib/nimi/preferences"
 import { SquarePen, TriangleAlert } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useRouter } from 'next/navigation'

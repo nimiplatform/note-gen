@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useEffect, useState } from "react"
 import { AiConfig, ModelConfig } from "../../setting/config"
-import { Store } from "@tauri-apps/plugin-store"
+import { Store } from "@/lib/nimi/preferences"
 import useSettingStore from "@/stores/setting"
 import { ChevronsUpDown, X } from "lucide-react"
 import {

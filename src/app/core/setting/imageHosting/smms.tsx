@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff, LoaderCircle, CheckCircle, XCircle } from "lucide-react";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import { type SMMSImageHostingSetting } from "@/lib/imageHosting/smms";
 import useImageStore from "@/stores/imageHosting";
 import { getUserInfo } from "@/lib/imageHosting/smms";

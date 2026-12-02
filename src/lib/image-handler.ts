@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { BaseDirectory, writeFile, exists, mkdir } from '@tauri-apps/plugin-fs'
 import { v4 as uuidv4 } from 'uuid'
 import { RECORD_TAB_PREFIX } from '@/app/core/main/mark/mark-record-tab'

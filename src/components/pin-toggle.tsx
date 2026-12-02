@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl'
 import { Button } from "@/components/ui/button"
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useState, useEffect } from "react";
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import emitter from "@/lib/emitter";
 
 export function PinToggle() {

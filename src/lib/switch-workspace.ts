@@ -1,5 +1,5 @@
 import { platform } from '@tauri-apps/plugin-os'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import useSettingStore from '@/stores/setting'
 import useArticleStore from '@/stores/article'
 import { useSkillsStore } from '@/stores/skills'

@@ -4,7 +4,7 @@ import {
   prepareMessages,
   createOpenAIClient,
   handleAIError,
-  validateAIService,
+  hasTextConfiguration,
   withEditorFastAiRequestOptions,
 } from './utils';
 import { createAiStreamContentProcessor } from './sanitize';
@@ -21,7 +21,7 @@ export async function fetchAiTranslate(text: string, targetLanguage: string): Pr
     // 若不存在则使用编辑器模型，并在未选择时回退到主要模型。
     const aiConfig = await getAISettings('translateModel') || await getEditorAISettings()
 
-    if (await validateAIService(aiConfig?.baseURL) === null) {
+    if (!hasTextConfiguration(aiConfig)) {
       return ''
     }
     
@@ -55,7 +55,7 @@ export async function fetchAiTranslateStream(
   try {
     const aiConfig = await getAISettings('translateModel') || await getEditorAISettings()
 
-    if (await validateAIService(aiConfig?.baseURL) === null) {
+    if (!hasTextConfiguration(aiConfig)) {
       return
     }
 

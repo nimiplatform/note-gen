@@ -2,7 +2,7 @@ import { ContextMenuItem } from "@/components/ui/enhanced-context-menu";
 import { DirTree } from "@/stores/article";
 import { useTranslations } from "next-intl";
 import { computedParentPath } from "@/lib/path";
-import { appDataDir, join } from '@tauri-apps/api/path';
+import { appDataDir, join } from '@/lib/nimi/workspace-files';
 import { openPath } from "@tauri-apps/plugin-opener";
 import { FolderOpen } from "lucide-react"
 

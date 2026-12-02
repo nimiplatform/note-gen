@@ -1,6 +1,6 @@
 'use client'
 
-import { appDataDir, join } from '@tauri-apps/api/path'
+import { appDataDir, join } from '@/lib/nimi/workspace-files'
 import { watch, type WatchEvent } from '@tauri-apps/plugin-fs'
 import { useEffect } from 'react'
 

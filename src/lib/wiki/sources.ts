@@ -7,7 +7,7 @@ import { hashKnowledgeContent, serializeCanvasDocument } from '@/lib/knowledge-c
 import { parseKnowledgeSourceKey } from '@/types/knowledge'
 import { getFilePathOptions, isAbsoluteFsPath } from '@/lib/workspace'
 import { recordMatchesTag, recordTagIds } from '@/lib/record-tags'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getWikiGeneratedNotes, getWikiSettings, isWikiArticlePathSelected, isWikiSourceSelected, normalizeWikiScopeId } from './settings'
 import { DEFAULT_EXCLUDED_RAG_PATHS, isPathAllowedForRag } from '@/lib/rag-retrieval-policy'
 import { getKnowledgeSettings } from '@/lib/knowledge-settings'

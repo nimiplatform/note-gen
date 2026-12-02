@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { v4 as uuid } from 'uuid'
 import { getWorkspacePath } from '@/lib/workspace'
 import type { SkillScope } from './types'

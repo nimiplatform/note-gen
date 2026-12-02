@@ -1,4 +1,5 @@
-import { exists, rename } from "@tauri-apps/plugin-fs"
+import { rename } from '@tauri-apps/plugin-fs'
+import { exists } from '@/lib/nimi/workspace-files'
 
 import { getFilePathOptions, getWorkspacePath } from "@/lib/workspace"
 import { moveSelfHostedWorkspacePath } from '@/lib/self-hosted-sync/files'

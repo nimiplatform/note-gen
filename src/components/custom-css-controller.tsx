@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { listen } from '@tauri-apps/api/event'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import useSettingStore, { CUSTOM_CSS_CHANGED_EVENT } from '@/stores/setting'
 
 const STYLE_ID = 'notegen-custom-css'

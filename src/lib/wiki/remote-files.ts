@@ -1,7 +1,7 @@
 // Receive Wiki Markdown through the ordinary workspace transport, including pages
 // that the shared index links to outside Wiki/.
 import { exists, readFile, readTextFile } from '@tauri-apps/plugin-fs'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import emitter from '@/lib/emitter'
 import { getCurrentEditorWorkspaceRoot, getEditorPathMutationRevision } from '@/lib/editor-deactivation'
 import { getFilePathOptions } from '@/lib/workspace'

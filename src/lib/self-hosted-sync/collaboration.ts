@@ -1,6 +1,6 @@
 import { getDb } from '@/db'
 import { invoke } from '@tauri-apps/api/core'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { encryptJson, decryptPackedJson, encodeUtf8Base64Url, loadWorkspaceKey, objectAssociatedData } from './crypto'
 import { getSelfHostedSyncRuntime } from './runtime'
 import { authenticatedClient, getProfile } from './profile'

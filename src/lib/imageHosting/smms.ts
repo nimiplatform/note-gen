@@ -1,4 +1,4 @@
-import { Store } from "@tauri-apps/plugin-store";
+import { Store } from "@/lib/nimi/preferences";
 import { fetch } from "@tauri-apps/plugin-http";
 
 const BASE_URL = 'https://s.ee/api/v1/file'

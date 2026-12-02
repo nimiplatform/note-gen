@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 
 const ACTIVE_OCR_PROVIDER_STORE_KEY = 'activeOcrProviderId'
 

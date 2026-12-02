@@ -1,4 +1,4 @@
-import { Store } from '@tauri-apps/plugin-store'
+import { Store } from '@/lib/nimi/preferences'
 import { getDb } from '@/db'
 import { workspaceRootsReferToSameLocation } from '@/lib/editor-deactivation'
 import { getDefaultArticleAbsolutePath, getWorkspacePath } from '@/lib/workspace'
