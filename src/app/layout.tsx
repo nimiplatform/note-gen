@@ -1,4 +1,5 @@
 'use client'
+import "@/lib/markdown-it-fix";
 import { ThemeProvider } from "@/components/theme-provider";
 import { NimiAccess } from "@/components/nimi-access";
 import { Toaster } from "@/components/ui/sonner"
@@ -9,7 +10,6 @@ import dynamic from "next/dynamic";
 import emitter from "@/lib/emitter";
 import type { WikiRelatedFilesRequest } from "@/components/wiki/wiki-related-files";
 import { NextIntlProvider } from "@/components/providers/NextIntlProvider";
-import Script from "next/script";
 import { getSyncPushQueue } from "@/lib/sync/sync-push-queue";
 import { ConsoleFilter } from "@/components/console-filter";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -55,17 +55,6 @@ export default function RootLayout({
           <meta name="mobile-web-app-capable" content="yes" />
           <meta name="apple-mobile-web-app-capable" content="yes" />
           <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-          {/* Define isSpace function globally to fix markdown-it issues with Next.js + Turbopack
-          https://github.com/markdown-it/markdown-it/issues/1082#issuecomment-2749656365 */}
-          <Script id="markdown-it-fix" strategy="beforeInteractive">
-            {`
-              if (typeof window !== 'undefined' && typeof window.isSpace === 'undefined') {
-                window.isSpace = function(code) {
-                  return code === 0x20 || code === 0x09 || code === 0x0A || code === 0x0B || code === 0x0C || code === 0x0D;
-                };
-              }
-            `}
-          </Script>
         </head>
         <body suppressHydrationWarning>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

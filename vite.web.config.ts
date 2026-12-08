@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createServer, request as httpRequest } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -22,6 +23,52 @@ function transformHtmlWithPlugin(plugin: Plugin, html: string): Promise<string> 
     return typeof out === 'string' ? out : Promise.resolve(out).then(res => (typeof res === 'string' ? res : html))
   }
   return html
+}
+
+const EXECUTABLE_SCRIPT_TYPES = new Set([
+  '',
+  'module',
+  'text/javascript',
+  'application/javascript',
+  'text/ecmascript',
+  'application/ecmascript',
+])
+
+const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
+const SCRIPT_SRC_RE = /\bsrc\s*=/i
+const SCRIPT_TYPE_RE = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
+
+function isExecutableInlineScript(attributes: string, body: string): boolean {
+  if (!body.trim()) return false
+  if (SCRIPT_SRC_RE.test(attributes)) return false
+  const typeMatch = SCRIPT_TYPE_RE.exec(attributes)
+  if (!typeMatch) return true
+  const rawType = (typeMatch[1] ?? typeMatch[2] ?? typeMatch[3] ?? '').split(';', 1)[0].trim().toLowerCase()
+  return EXECUTABLE_SCRIPT_TYPES.has(rawType)
+}
+
+export function externalizeInlineScripts(
+  html: string,
+  assetsDir: string,
+  sourcePath = 'index.html',
+): { html: string; inlineScripts: Array<{ fileName: string; source: string }> } {
+  const cleanAssetsDir = assetsDir.replace(/^\/+|\/+$/g, '') || 'assets'
+  const inlineScripts: Array<{ fileName: string; source: string }> = []
+  const rewritten = html.replace(SCRIPT_TAG_RE, (tag, attributes: string, body: string) => {
+    if (!isExecutableInlineScript(attributes, body)) return tag
+    const hash = createHash('sha256').update(body).digest('hex')
+    const fileName = `${cleanAssetsDir}/inline/${hash}.js`
+    inlineScripts.push({ fileName, source: body })
+    return `<script${attributes} src="/${fileName}"></script>`
+  })
+  for (const match of rewritten.matchAll(SCRIPT_TAG_RE)) {
+    const attributes = match[1] ?? ''
+    const body = match[2] ?? ''
+    if (isExecutableInlineScript(attributes, body)) {
+      throw new Error(`Hosted Web CSP violation: inline executable <script> remained in ${sourcePath}`)
+    }
+  }
+  return { html: rewritten, inlineScripts }
 }
 
 function noteGenWebPlugin(nimiPlugin: Plugin, serve: boolean): Plugin {
@@ -48,6 +95,9 @@ function noteGenWebPlugin(nimiPlugin: Plugin, serve: boolean): Plugin {
           },
         },
       }
+    },
+    configResolved(resolved) {
+      assetsDir = resolved.build.assetsDir || assetsDir
     },
     async configureServer(server) {
       if (!serve) return
@@ -154,13 +204,27 @@ function noteGenWebPlugin(nimiPlugin: Plugin, serve: boolean): Plugin {
     async generateBundle() {
       if (!exported) return
       const files = await readdir(exported, { recursive: true, withFileTypes: true })
+      const cleanAssetsDir = assetsDir.replace(/^\/+|\/+$/g, '') || 'assets'
+      const emittedInlineScripts = new Set<string>()
       for (const item of files) {
         if (!item.isFile()) continue
         const file = path.join(item.parentPath, item.name)
         const name = path.relative(exported, file).split(path.sep).join('/')
         if (name.endsWith('.map') || name === 'plugin-runtime.js' || name === 'markdown-lexer.js') continue
-        const fileName = name.startsWith('_next/') ? `${assetsDir}/${name}` : name
-        this.emitFile({ type: 'asset', fileName, source: await readFile(file) })
+        const fileName = name.startsWith('_next/') ? `${cleanAssetsDir}/${name}` : name
+        const bytes = await readFile(file)
+        if (name.endsWith('.html')) {
+          const { html, inlineScripts } = externalizeInlineScripts(bytes.toString('utf8'), cleanAssetsDir, name)
+          for (const script of inlineScripts) {
+            if (!emittedInlineScripts.has(script.fileName)) {
+              this.emitFile({ type: 'asset', fileName: script.fileName, source: script.source })
+              emittedInlineScripts.add(script.fileName)
+            }
+          }
+          this.emitFile({ type: 'asset', fileName, source: html })
+          continue
+        }
+        this.emitFile({ type: 'asset', fileName, source: bytes })
       }
     },
     async closeBundle() {

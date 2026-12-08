@@ -100,3 +100,24 @@ test('lexical index rejects a stale writer and preserves duplicate chunk positio
   } finally {db.close()}
 })
 
+test('externalizeInlineScripts moves executable inline scripts to same-origin assets and preserves JSON data scripts', async () => {
+  const { externalizeInlineScripts } = await import('../vite.web.config')
+  const sampleHtml = [
+    '<!doctype html><html><head>',
+    '<script src="/assets/app.js"></script>',
+    '<script>self.__next_f=self.__next_f||[];self.__next_f.push([1,"hello"])</script>',
+    '<script type="module">console.log("mod")</script>',
+    '<script type="application/json" id="__NEXT_DATA__">{"page":"/"}</script>',
+    '<script type="application/ld+json">{"@type":"Thing"}</script>',
+    '</head><body></body></html>',
+  ].join('')
+  const { html, inlineScripts } = externalizeInlineScripts(sampleHtml, 'assets', 'index.html')
+  assert.equal(inlineScripts.length, 2)
+  assert.ok(inlineScripts.every(script => /^assets\/inline\/[a-f0-9]{64}\.js$/.test(script.fileName)))
+  assert.match(html, /<script src="\/assets\/inline\/[a-f0-9]{64}\.js"><\/script>/)
+  assert.match(html, /<script type="module" src="\/assets\/inline\/[a-f0-9]{64}\.js"><\/script>/)
+  assert.match(html, /<script type="application\/json" id="__NEXT_DATA__">\{"page":"\/"\}<\/script>/)
+  assert.match(html, /<script type="application\/ld\+json">\{"@type":"Thing"\}<\/script>/)
+})
+
+

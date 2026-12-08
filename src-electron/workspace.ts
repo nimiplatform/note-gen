@@ -117,18 +117,7 @@ export function noteWorkspace(profile: string) {
     }
     async function listen() {
       const descriptor = { integrationId: id, displayName: 'NoteGen', skill: 'Browse, read and save Markdown notes in the primary PC workspace.', operations }
-      let registration
-      try {
-        registration = await integration.registerProvider(descriptor)
-      } catch (error) {
-        // Some development registrations already pinned the later optional
-        // createNew field. Runtime requires each historical operation's exact schema.
-        if ((error as { reasonMetadata?: { integration_reason?: string } }).reasonMetadata?.integration_reason !== 'INTEGRATION_PROVIDER_CONTRACT_CHANGED') throw error
-        const existingWrite = schema({path:relativePath,text,createNew:{type:'boolean'}},['path','text'])
-        registration = await integration.registerProvider({ ...descriptor,
-          operations: operations.map(op => op.name === 'note.write' ? { ...op, inputSchemaJson: existingWrite } : op),
-        })
-      }
+      const registration = await integration.registerProvider(descriptor)
       target=registration.targetRef
       if(stopped){await stop();return}
       while(!stopped) {

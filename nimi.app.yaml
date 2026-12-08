@@ -64,7 +64,7 @@ storage_policy:
       expected_size_band: Depends on the number of notes and attached media
 build:
   output_dir: dist-web
-  build_command: pnpm run build:web:release
+  build_command: pnpm run build:web
   test_command: pnpm run test:app
   targets:
     windows-x86_64:
