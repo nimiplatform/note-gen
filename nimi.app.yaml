@@ -1,9 +1,19 @@
+schema_version: 2
 app_id: io.github.nimiplatform.note-gen
 public_slug: note-gen
-display_name: NoteGen
-version: 0.40.1
 profile: standalone
 manifest_role: submitted-input
+carriers:
+  - native
+  - web
+locales:
+  en:
+    display_name: NoteGen
+    summary: Collect ideas in a Markdown workspace and choose models for writing, knowledge search and speech.
+  zh:
+    display_name: NoteGen
+    summary: 在 Markdown 工作区收集想法，为写作、知识检索和语音任务选择模型。
+surface_tone: light
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:3456
@@ -24,22 +34,49 @@ app_access:
   - runtime.consume
   - integration.provide
   - integration.consume
-capability_contract_refs:
-  - text.generate
-  - text.embed
-  - text.rerank
-  - audio.transcribe
-  - audio.synthesize
-required_standardized_feature_refs: []
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Writing & Chat Model
+    description: Generate summaries, draft edits, and power the writing assistant.
+    required: true
+  - slot_id: embed
+    capability_contract: text.embed
+    label: Embedding Model
+    description: Index Markdown notes for semantic knowledge search.
+  - slot_id: rerank
+    capability_contract: text.rerank
+    label: Rerank Model
+    description: Re-rank retrieved knowledge base results by relevance.
+  - slot_id: transcribe
+    capability_contract: audio.transcribe
+    label: Transcription Model
+    description: Convert voice recordings into Markdown text.
+  - slot_id: speech
+    capability_contract: audio.synthesize
+    label: Speech Model
+    description: Read notes aloud with synthesized speech.
 storage_policy:
   kind: app-owned-os-storage
   os_storage_disclosure:
     - path_pattern: NoteGen workspace selected by the user
       purpose: Markdown notes and attachments retained on the user's PC
       expected_size_band: Depends on the number of notes and attached media
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web:release
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      build_command: pnpm run build:electron:production
+      payload_path: dist-electron-package/note-gen-shell-win32-x64
+      runtime_entry: payload/note-gen-shell.exe
+    macos-aarch64:
+      build_command: pnpm run build:electron:production
+      payload_path: dist-electron-package/note-gen-shell-darwin-arm64
+      runtime_entry: payload/note-gen-shell.app/Contents/MacOS/note-gen-shell
 metadata:
-  summary: Capture ideas, edit Markdown notes and search your personal knowledge base.
-  icon: src-tauri/icons/icon.png
+  icon: assets/app-icon.png
   author: codexu and NoteGen contributors
   homepage_url: https://github.com/nimiplatform/note-gen
   support_url: https://github.com/nimiplatform/note-gen/issues
@@ -55,27 +92,23 @@ metadata:
       surface_tone: light
     locales:
       en:
-        display_name: NoteGen
         tagline: Capture first. Organize later.
-        summary: Collect ideas in a Markdown workspace and choose models for writing, knowledge search and speech.
         highlights:
           - id: markdown-workspace
             title: Your note workspace
-            description: Open notes, quick records and the editor from a single workspace.
+            description: Edit Markdown on your PC or open the same note in your browser and turn observations into a summary.
             showcase_id: workspace
           - id: model-settings
             title: Choose a model for each task
             description: Configure text generation, embeddings, document reranking, transcription and speech in one place.
             showcase_id: models
       zh:
-        display_name: NoteGen
         tagline: 先记录，再整理。
-        summary: 在 Markdown 工作区收集想法，为写作、知识检索和语音任务选择模型。
         introduction_file: NIMI_APP.zh.md
         highlights:
           - id: markdown-workspace
             title: 笔记工作区
-            description: 从同一工作区打开笔记、快速记录与编辑器。
+            description: 在电脑上编辑 Markdown，也可以通过浏览器打开同一篇笔记，用写作助手整理观察要点。
             showcase_id: workspace
           - id: model-settings
             title: 按任务选择模型
@@ -83,7 +116,7 @@ metadata:
             showcase_id: models
     media:
       icon:
-        default: src-tauri/icons/icon.png
+        default: assets/app-icon.png
         alt: { en: NoteGen logo, zh: NoteGen 标志 }
       capsule_wide:
         default: assets/storefront/capsule.webp
@@ -92,26 +125,26 @@ metadata:
       hero_banner:
         default: assets/storefront/hero.webp
         locales: { zh: assets/storefront/hero-zh.webp }
-        focal_point: { x: 0.78, y: 0.52 }
+        focal_point: { x: 0.67, y: 0.5 }
         alt: { en: A lined sheet and a notebook with the NoteGen mark, zh: 横线纸与印有 NoteGen 标志的笔记本 }
       showcase:
         - id: workspace
           kind: poster
-          target_carrier: desktop
-          is_fictional_sample: false
+          target_carrier: hosted-web
+          is_fictional_sample: true
           default: assets/storefront/workspace.webp
           locales: { zh: assets/storefront/workspace-zh.webp }
-          title: { en: The note workspace, zh: 笔记工作区 }
-          caption: { en: The desktop welcome screen provides entry points for notes and quick records., zh: 桌面版欢迎页提供创建笔记和快速记录的入口。 }
-          alt: { en: NoteGen desktop workspace and welcome screen, zh: NoteGen 桌面工作区和欢迎页实拍 }
+          title: { en: Field notes and their summary, zh: 田野笔记与摘要 }
+          caption: { en: A sample river survey opened from the PC shows its saved writing-assistant summary., zh: 从主电脑打开一篇虚构的河岸巡查笔记，查看已保存的写作助手摘要。 }
+          alt: { en: Web editor with sample field notes and a four-point summary, zh: 网页编辑器中的示例巡查笔记与四项摘要 }
         - id: models
           kind: poster
-          target_carrier: desktop
+          target_carrier: hosted-web
           is_fictional_sample: false
           default: assets/storefront/model-settings.webp
           locales: { zh: assets/storefront/model-settings-zh.webp }
           title: { en: Model settings, zh: 模型设置 }
-          caption: { en: A local text model is selected. The other tasks can be configured independently., zh: 实际界面已选择本机文本模型，其余任务可分别配置。 }
+          caption: { en: A text model is selected. Retrieval and speech can be configured separately., zh: 文本生成已配置，检索和语音任务可以分别选择模型。 }
           alt: { en: NoteGen model settings with one configured capability, zh: NoteGen 模型设置中已配置一个文本生成模型 }
 safety_profile:
   intended_audience: general

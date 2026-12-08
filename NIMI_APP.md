@@ -1,17 +1,15 @@
 # NoteGen
 
-Open NoteGen in Nimi Home and select **New note**. Give the file a name and write in Markdown. Reopen the workspace to continue from the file list. To work with existing notes, select their folder on your PC.
+Open **New note** in NoteGen on your PC, name the file and start writing in Markdown. Type `/` on a blank line and choose **Summarize** to draft a summary of the current note. Review the suggestion and accept it to keep it in the file.
 
-In **Model settings**, open **Text generation**, choose a local or cloud model, apply the selection and save the settings. Embeddings, document reranking, transcription and speech have independent selections. Cloud requests send the submitted content to your selected service.
+In **Model settings**, select **Apply local models** to use the models selected on your PC. You can also choose a local model or a cloud connector for each task. Text generation powers the writing assistant. Embeddings, document reranking, transcription and speech have separate settings. Cloud requests send the submitted content to the selected service.
+
+## Work in your browser
+
+Keep NoteGen and Nimi Home open on your primary PC. Sign in to the Web App with the same Nimi account. In Home, allow the browser to list and read notes in the PC workspace. Saving changes and creating files have separate permissions. Open a note in the file list to edit it or summarize it. If the connection drops, keep the tab open while editing, reconnect through the account menu, then save your draft.
 
 ## Your notes and data
 
-The default Markdown workspace is the `article` folder in NoteGen’s desktop profile. Selecting another workspace keeps the Markdown files in the folder you choose. Records and conversations use `note.db` in the profile. The app lock stays on the device. Nimi stores preferences for the current account and App instance. Back up the workspace and its application data together.
+The desktop workspace holds your Markdown files and attachments. The default folder is `article` in the NoteGen desktop profile. You can choose another folder on the PC. Records and conversations are stored in the profile's `note.db` database and are available on the desktop. The browser reads and writes permitted Markdown files on that same PC through NoteGen. Nimi keeps App preferences for the current account and registration. Back up the workspace and application profile together.
 
-A development registration and a local package installation have separate profiles. Resume the same development registration to keep working with its notes. Browser access to PC notes requires an admitted Web source, a connected primary PC and NoteGen running on that PC.
-
-## Development edition
-
-Desktop note editing and model settings are available. Screenshot OCR, external sync, native plugins, and browser access to records and conversations are still being ported. Back up important notes before opening an existing collection in this development edition.
-
-NoteGen is by codexu and contributors and is licensed under GNU GPL v3. [Help and issues](https://github.com/nimiplatform/note-gen/issues).
+Screenshot OCR, external sync and native plugins are still being ported. NoteGen is developed by codexu and contributors and is licensed under GNU GPL v3. [Help and issues](https://github.com/nimiplatform/note-gen/issues).
