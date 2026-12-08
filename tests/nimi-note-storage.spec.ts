@@ -14,7 +14,8 @@ test('a Markdown note survives reopening the profile and exclusive creation prot
     const input = {path:'河边.md',text:'小林整理路线。'}
     const call = (name:string, payload:Record<string,unknown>) =>
       noteWorkspace(root).commands[name]({payload} as Parameters<ReturnType<typeof noteWorkspace>['commands'][string]>[0])
-    await call('note.write', input)
+    await call('note.create', input)
+    await assert.rejects(async () => call('note.create', {...input,text:'不覆盖'}))
     await assert.rejects(async () => call('note.write', {...input,text:'替换',createNew:true}))
     assert.deepEqual(await call('note.read',{path:input.path}),{text:input.text})
     await call('note.write', {path:'目标.md', text:'existing'})
