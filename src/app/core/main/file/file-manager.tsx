@@ -196,6 +196,7 @@ export function FileManager({
     cleanTabsByDeletedFolder,
     fileTreeLoading,
     fileTreeInitialized,
+    fileTreeError,
     collapsibleList,
     setCollapsibleList,
     loadCollapsibleFiles,
@@ -218,6 +219,7 @@ export function FileManager({
     clearSelectedFilePaths: state.clearSelectedFilePaths,
     cleanTabsByDeletedFile: state.cleanTabsByDeletedFile,
     cleanTabsByDeletedFolder: state.cleanTabsByDeletedFolder,
+    fileTreeError: state.fileTreeError,
     fileTreeLoading: state.fileTreeLoading,
     fileTreeInitialized: state.fileTreeInitialized,
     collapsibleList: state.collapsibleList,
@@ -623,10 +625,12 @@ export function FileManager({
   }, [])
 
   useEffect(() => {
-    if (!fileTreeInitialized && !fileTreeLoading) {
-      void loadFileTree()
+    if (!fileTreeInitialized && !fileTreeLoading && !fileTreeError) {
+      void loadFileTree().catch(error => useArticleStore.setState({
+        fileTreeLoading: false, fileTreeError: error instanceof Error ? error.message : String(error),
+      }))
     }
-  }, [fileTreeInitialized, fileTreeLoading, loadFileTree])
+  }, [fileTreeInitialized, fileTreeLoading, fileTreeError, loadFileTree])
 
   useEffect(() => {
     let disposed = false
@@ -991,6 +995,7 @@ export function FileManager({
       onScroll={handleScroll}
     >
       <div className="flex h-full min-h-full min-w-0 flex-col p-0">
+        {fileTreeError && <p role="alert" className="m-2 rounded border p-2 text-sm">{fileTreeError}</p>}
         <PluginEmbeddedViews location="file-panel" />
         {deletionProgress?.hasRemote ? (
           <div role="status" aria-live="polite" className="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">

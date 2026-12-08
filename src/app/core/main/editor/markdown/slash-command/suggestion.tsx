@@ -1,3 +1,4 @@
+import { hasNoteGenRuntime } from '@/lib/nimi/session'
 import {
   Heading1,
   Heading2,
@@ -836,7 +837,7 @@ export const suggestionItems = (t?: SlashCommandTranslations, editor?: Editor): 
   ]
 
   const isMobileRecord = editor && !editor.isDestroyed && editor.view.dom.closest('[data-mobile-record-editor]')
-  return isMobileRecord ? items : [...directAiItems, ...items]
+  return isMobileRecord || !hasNoteGenRuntime() ? items : [...directAiItems, ...items]
 }
 
 // Simple slash match function - hardcoded to match "/"

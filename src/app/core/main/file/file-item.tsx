@@ -180,7 +180,7 @@ export function FileItem({
 
   // 向量状态更新回调
   const handleVectorUpdated = useCallback(() => {
-    checkFileVectorIndexed(path)
+    if (!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) void checkFileVectorIndexed(path)
   }, [path, checkFileVectorIndexed])
 
   // 根据文字大小映射图标大小

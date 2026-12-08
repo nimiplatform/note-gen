@@ -1,4 +1,5 @@
 import { requireNoteGenScope } from '@/lib/nimi/session'
+import { NOTEGEN_SLOT_IDS } from '@/lib/nimi/slots'
 
 export type NoteEmbedding = { vector: number[]; spaceId: string }
 const observedSpaces = new WeakMap<AbortSignal, string>()
@@ -9,7 +10,8 @@ type Purpose = 'retrieval-query' | 'retrieval-document'
 
 async function configured(contract: 'text.embed' | 'text.rerank') {
   const scope = requireNoteGenScope()
-  const snapshot = await scope.client.aiConfig.get()
+  const slotId = contract === 'text.embed' ? NOTEGEN_SLOT_IDS.embed : NOTEGEN_SLOT_IDS.rerank
+  const snapshot = await scope.client.aiConfig.get({ slotId })
   scope.signal.throwIfAborted()
   return snapshot.effectiveSelections.some(selection => selection.capabilityContract === contract && selection.state === 'ready')
 }
@@ -23,7 +25,7 @@ export async function fetchEmbeddings(texts: string[], purpose: Purpose = 'retri
   for (let offset = 0; offset < texts.length; offset += 16) {
     const { output } = await scope.client.ai.scenario.execute({
       type: 'text-embed', inputs: texts.slice(offset, offset + 16), purpose,
-    }, { signal: scope.signal })
+    }, { signal: scope.signal, selection: { slotId: NOTEGEN_SLOT_IDS.embed } })
     scope.signal.throwIfAborted()
     if (output.type !== 'text-embed') throw new Error('Expected a text embedding result.')
     if (batch.length && batch[0].spaceId !== output.spaceId) throw new Error('The embedding space changed during indexing.')
@@ -45,7 +47,7 @@ export async function rerankDocuments<T extends { id: number; filename: string; 
   const scope = requireNoteGenScope()
   const { output } = await scope.client.ai.scenario.execute({
     type: 'text-rerank', query, documents: documents.map(doc => doc.content),
-  }, { signal: scope.signal })
+  }, { signal: scope.signal, selection: { slotId: NOTEGEN_SLOT_IDS.rerank } })
   scope.signal.throwIfAborted()
   if (output.type !== 'text-rerank') throw new Error('Expected ranked documents from Nimi.')
   const scores = output.results.map(row => row.relevanceScore)

@@ -370,7 +370,8 @@ export function EmptyState({
   ]
 
   const canResetOnboarding = onboardingProgress && ONBOARDING_STEP_ORDER.some(step => onboardingProgress.steps[step])
-  const showActivity = preferences.visibility.activity || preferences.visibility.activityDetail
+  const web = Boolean(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG)
+  const showActivity = !web && (preferences.visibility.activity || preferences.visibility.activityDetail)
   const activity = useActivityData(showActivity)
   const customizationSections: Array<{ id: NewTabSectionId; label: string }> = [
     { id: 'actions', label: t('customize.sections.actions') },
@@ -382,7 +383,7 @@ export function EmptyState({
   const sectionLabels = Object.fromEntries(
     customizationSections.map(section => [section.id, section.label]),
   ) as Record<NewTabSectionId, string>
-  const availableSectionIds = customizationSections.map(section => section.id)
+  const availableSectionIds = customizationSections.filter(section => !web || section.id === 'actions').map(section => section.id)
   const orderedSectionIds = [
     ...preferences.order.filter(id => availableSectionIds.includes(id)),
     ...availableSectionIds.filter(id => !preferences.order.includes(id)),
@@ -474,7 +475,7 @@ export function EmptyState({
             <EmptyDescription className="max-w-sm leading-6">{t('subtitle')}</EmptyDescription>
           </div>
         </EmptyHeader>
-        <EmptyContent>{customizationMenu}</EmptyContent>
+        <EmptyContent>{!web && customizationMenu}</EmptyContent>
       </Empty>
     )
   }
@@ -500,7 +501,7 @@ export function EmptyState({
                 </div>
               </div>
             </div>
-            {customizationMenu}
+            {!web && customizationMenu}
           </header>
 
         <div className="flex flex-col gap-6">
@@ -528,7 +529,7 @@ export function EmptyState({
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 gap-2 @xl/new-tab:grid-cols-2 @4xl/new-tab:grid-cols-4">
-                      {actions.map(action => (
+                      {actions.filter(action => !web || (action.onClick !== handleOpenRecord && action.onClick !== handleOpenWorkspace)).map(action => (
                         <Button
                           type="button"
                           variant="outline"

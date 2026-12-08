@@ -18,12 +18,12 @@ export function MainStatusBar() {
   useEffect(() => { void loadOrder() }, [loadOrder])
   return (
     <footer className="scrollbar-hide flex h-7 min-h-7 shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden border-t border-border bg-background px-2 text-xs text-muted-foreground">
-      {settingsReady && primaryBackupMethod !== 'local' && (
+      {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && settingsReady && primaryBackupMethod !== 'local' && (
         <StatusBarItem id="system:sync" rank={0}><UnifiedSyncStatus /></StatusBarItem>
       )}
-      <StatusBarItem id="system:workspace" rank={10}>
+      {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && <StatusBarItem id="system:workspace" rank={10}>
         <FileFooter />
-      </StatusBarItem>
+      </StatusBarItem>}
       <StatusBarSpacer id="spacer:before-plugins" rank={15} />
       <div
         id={EDITOR_STATUS_SLOT_ID}
@@ -31,7 +31,7 @@ export function MainStatusBar() {
       />
       <PluginStatusBarCenter />
       <StatusBarSpacer id="spacer:after-plugins" rank={85} />
-      <ChatFooter embedded />
+      {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && <ChatFooter embedded />}
     </footer>
   )
 }

@@ -21,9 +21,12 @@ async function call<T>(operation:string,payload:Record<string,unknown>):Promise<
     const result=await invokeShell<T>(operation,payload);scope.signal.throwIfAborted();return result
   }
   const api=scope.client.integration
-  const targets=(await api.listCatalog()).filter(t=>t.integrationId===integrationId && t.available && t.permittedOperations.includes(operation))
+  const workspaces = (await api.listCatalog()).filter(target => target.integrationId === integrationId && target.available)
   scope.signal.throwIfAborted()
-  if(targets.length!==1)throw new Error('Open NoteGen on your primary PC and grant access to its workspace.')
+  if (!workspaces.length) throw new Error('Open NoteGen on your primary PC to use its Markdown workspace.')
+  const targets = workspaces.filter(target => target.permittedOperations.includes(operation))
+  if (!targets.length) throw new Error('In Nimi Home, allow this Web App to use ' + operation + ' on the NoteGen workspace.')
+  if (targets.length > 1) throw new Error('More than one NoteGen workspace allows ' + operation + '. Select one workspace for this App in Home.')
   let result=await api.invoke({targetRef:targets[0].targetRef,operation,inputJson:JSON.stringify(payload)})
   while(result.status==='accepted') {
     scope.signal.throwIfAborted()
@@ -50,5 +53,5 @@ export async function renameNote(source: string, destination: string, options?: 
   await call('note.rename', {path: notePath(source, options), newPath: notePath(destination, options)})
 }
 export async function writeTextFile(input:string|URL,text:string,options?:FileOptions & {createNew?:boolean}) {
-  await call('note.write',{path:notePath(input,options),text,...(options?.createNew ? { createNew: true } : {})})
+  await call(options?.createNew ? 'note.create' : 'note.write', { path: notePath(input, options), text })
 }

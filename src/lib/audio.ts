@@ -3,8 +3,14 @@ import { resolvePreferredSpeechEngine } from '@/lib/speech/runtime.ts'
 import type { SpeechTask } from '@/lib/speech/types.ts'
 import { NO_TRANSCRIPTION_MESSAGE } from '@/lib/speech/transcription-fallback.ts'
 import { requireNoteGenScope } from '@/lib/nimi/session'
+import { NOTEGEN_SLOT_IDS } from '@/lib/nimi/slots'
 import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app'
-import { observeRuntimeSpeechSynthesize, observeRuntimeSpeechTranscribe } from '@nimiplatform/kit/features/generation/runtime'
+import {
+  extractNimiRuntimeSpeechSynthesisOutput,
+  extractNimiRuntimeSpeechTranscriptionOutput,
+} from '@nimiplatform/sdk/features/generation'
+import { observeNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime'
+import { ScenarioType } from '@nimiplatform/sdk/runtime/generated'
 import { convertToWav } from './audio-converter'
 
 /**
@@ -85,18 +91,25 @@ export function resolveCurrentSpeechEngine(task: SpeechTask) {
  */
 export async function fetchAudioSpeech(text: string, customVoice?: string): Promise<ArrayBuffer> {
   const scope = requireNoteGenScope()
+  const selection = { slotId: NOTEGEN_SLOT_IDS.speech } as const
   const submitted = await scope.client.ai.scenarioJobs.submit({
     type: 'speech-synthesize', text, language: '', audioFormat: '', emotion: '',
     voiceRef: customVoice ? { type: 'preset', id: customVoice } : null, timingMode: 'none', voiceRenderHints: null,
+  }, { selection })
+  const observed = await observeNimiRuntimeScenarioJob({
+    ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { selection }),
+    jobId: submitted.job.jobId,
+    scenarioType: ScenarioType.SPEECH_SYNTHESIZE,
+    signal: scope.signal,
+    cancelSignal: scope.signal,
+    abortReason: 'NoteGen session ended',
   })
-  const result = await observeRuntimeSpeechSynthesize({
-    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai) }, jobId: submitted.job.jobId,
-    signal: scope.signal, cancelSignal: scope.signal, abortReason: 'NoteGen session ended',
-  })
-  if (!result.ok) throw result.error
   scope.signal.throwIfAborted()
-  const audio = result.output.artifacts.find(artifact => artifact.mimeType.startsWith('audio/'))
-  if (!audio?.artifactId) throw new Error('Nimi returned no audio for this note.')
+  const { artifacts } = extractNimiRuntimeSpeechSynthesisOutput(observed.output)
+  const audio = artifacts.find(artifact => artifact.mimeType.startsWith('audio/'))
+  if (!audio) throw new Error('Nimi returned no audio for this note.')
+  if (audio.bytes.length > 0) return Uint8Array.from(audio.bytes).buffer
+  if (!audio.artifactId) throw new Error('Nimi returned no audio for this note.')
   const artifact = await scope.client.ai.artifacts.read(audio.artifactId)
   scope.signal.throwIfAborted()
   return Uint8Array.from(artifact.bytes).buffer
@@ -324,18 +337,28 @@ export async function transcribeRecording(audioBlob: Blob): Promise<string> {
 
 export async function fetchAudioTranscription(audioBlob: Blob): Promise<string> {
   const scope = requireNoteGenScope()
+  const selection = { slotId: NOTEGEN_SLOT_IDS.transcribe } as const
   const wav = audioBlob.type === 'audio/wav' ? audioBlob : await convertToWav(audioBlob)
   if (wav.type !== 'audio/wav') throw new Error('The recording could not be converted to WAV.')
   scope.signal.throwIfAborted()
+  const { artifactId } = await scope.client.ai.artifacts.upload({
+    mimeType: 'audio/wav',
+    bytes: new Uint8Array(await wav.arrayBuffer()),
+  })
+  scope.signal.throwIfAborted()
   const submitted = await scope.client.ai.scenarioJobs.submit({
     type: 'speech-transcribe', language: '', prompt: '', responseFormat: '',
-    mimeType: 'audio/wav', audioSource: { type: 'bytes', bytes: new Uint8Array(await wav.arrayBuffer()) },
+    mimeType: 'audio/wav', inputs: [{ role: 'source', ref: { artifactId }, mediaKind: 'audio' }],
+  }, { selection })
+  const observed = await observeNimiRuntimeScenarioJob({
+    ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { selection }),
+    jobId: submitted.job.jobId,
+    scenarioType: ScenarioType.SPEECH_TRANSCRIBE,
+    signal: scope.signal,
+    cancelSignal: scope.signal,
+    abortReason: 'NoteGen session ended',
   })
-  const result = await observeRuntimeSpeechTranscribe({
-    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai) }, jobId: submitted.job.jobId,
-    signal: scope.signal, cancelSignal: scope.signal, abortReason: 'NoteGen session ended',
-  })
-  if (!result.ok) throw result.error
   scope.signal.throwIfAborted()
-  return result.output.transcription?.text ?? result.output.text
+  const extracted = extractNimiRuntimeSpeechTranscriptionOutput(observed.output)
+  return extracted.transcription?.text ?? extracted.text
 }

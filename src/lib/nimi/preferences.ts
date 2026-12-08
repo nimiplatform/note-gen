@@ -1,5 +1,5 @@
 import { createNimiAppRecordStore } from '@nimiplatform/kit/core/app-record-storage'
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
 import { requireNoteGenScope } from './session'
 
 type Preference = { id: string; value: unknown }
@@ -17,6 +17,10 @@ export class Store {
   private readonly records
   private readonly listeners = new Set<Listener>()
   private readonly pending = new Map<string, Preference | null>()
+  // The Web direct channel is bounded. Share concurrent reads for a key and
+  // run this store's preference reads in order during the workbench bootstrap.
+  private readonly reads = new Map<string, Promise<Preference | null>>()
+  private readQueue: Promise<unknown> = Promise.resolve()
   private writes: Promise<void> = Promise.resolve()
 
   private constructor(private readonly scope: NimiAppScope, name: string, private readonly immediate: boolean) {
@@ -38,7 +42,17 @@ export class Store {
   async get<T>(key: string): Promise<T | undefined> {
     this.scope.signal.throwIfAborted()
     if (this.pending.has(key)) return this.pending.get(key)?.value as T | undefined
-    const record = await this.records.read(key)
+    let request = this.reads.get(key)
+    if (!request) {
+      const read = () => {
+        this.scope.signal.throwIfAborted()
+        return this.records.read(key)
+      }
+      request = this.readQueue.then(read, read).finally(() => this.reads.delete(key))
+      this.readQueue = request
+      this.reads.set(key, request)
+    }
+    const record = await request
     this.scope.signal.throwIfAborted()
     return record?.value as T | undefined
   }

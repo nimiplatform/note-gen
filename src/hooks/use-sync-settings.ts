@@ -5,16 +5,9 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { SyncPlatform } from '@/types/sync'
 
 // 缓存 Store 实例
-let storeInstance: Store | null = null
-let storePromise: Promise<Store> | null = null
 
-async function getStore(): Promise<Store> {
-  if (storeInstance) return storeInstance
-  if (storePromise) return storePromise
-
-  storePromise = Store.load('store.json')
-  storeInstance = await storePromise
-  return storeInstance
+function getStore(): Promise<Store> {
+  return Store.load('store.json')
 }
 
 export interface SyncPlatformStatus {

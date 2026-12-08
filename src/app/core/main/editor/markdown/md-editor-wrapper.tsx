@@ -1,5 +1,6 @@
 'use client'
 
+import { hasNoteGenRuntime, useNoteGenSessionSnapshot } from '@/lib/nimi/session'
 import useArticleStore from '@/stores/article'
 import { useEffect, useState, useCallback, useRef, RefObject } from 'react'
 import { TipTapEditor } from './tiptap-editor'
@@ -45,6 +46,8 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
     articleLoading: state.loading,
     setTabDisposition: state.setTabDisposition,
   })))
+  const snapshot = useNoteGenSessionSnapshot()
+  const [offlineDraft, setOfflineDraft] = useState<{ path: string; text: string } | null>(null)
   const workspacePath = useSettingStore(state => state.workspacePath)
   const {
     outlineOpen, showPanel, outlinePosition, outlineWidth, toggleOutline, changeOutlineWidth, commitOutlineWidth,
@@ -326,6 +329,11 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
     const savePath = savePathRef.current
     if (savePath) {
       if (tabContentsRef.current) tabContentsRef.current[savePath] = content
+      if (!hasNoteGenRuntime()) {
+        setOfflineDraft({ path: savePath, text: content })
+        return
+      }
+      setOfflineDraft(null)
       const previewTab = useArticleStore.getState().openTabs.find(tab => (
         tab.path === savePath && tab.preview
       ))
@@ -359,7 +367,7 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
       if (!await prepareActiveEditorDeactivationDurably(articleState.activeFilePath)) {
         return
       }
-      const { exists, writeTextFile } = await import('@tauri-apps/plugin-fs')
+      const { exists, writeTextFile } = await import('@/lib/nimi/workspace-files')
       const workspace = await import('@/lib/workspace').then(m => m.getWorkspacePath())
       const { getFilePathOptions } = await import('@/lib/workspace')
 
@@ -385,9 +393,9 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
       if (await writeSelfHostedWorkspaceText(path, content)) {
         // Rust journal already persisted the file.
       } else if (workspace.isCustom) {
-        await writeTextFile(pathOptions.path, content)
+        await writeTextFile(pathOptions.path, content, { createNew: true })
       } else {
-        await writeTextFile(pathOptions.path, content, { baseDir: pathOptions.baseDir })
+        await writeTextFile(pathOptions.path, content, { baseDir: pathOptions.baseDir, createNew: true })
       }
 
       await articleState.setActiveFilePath(
@@ -466,6 +474,15 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
       {showOutline && outlinePosition === 'left' ? renderOutline() : null}
 
       <div className="relative h-full min-w-0 flex-1">
+      {offlineDraft?.path === filePath && <div className="absolute right-3 top-2 z-10 rounded border bg-background px-3 py-1 text-sm text-foreground">
+        <button type="button" disabled={snapshot.runtime.status !== 'connected'} onClick={() => {
+          const draft = offlineDraft
+          void saveCurrentArticle(draft.text, filePath, diskStateRef.current ?? undefined)
+            .then(() => useArticleStore.getState().flushPendingArticleSave(filePath))
+            .then(() => setOfflineDraft(current => current === draft ? null : current))
+            .catch(error => toast.error(error instanceof Error ? error.message : String(error)))
+        }}>{navigator.language.startsWith('zh') ? '保存离线草稿' : 'Save offline draft'}</button>
+      </div>}
       {/* Editor - initialContent only set once on mount */}
       <TipTapEditor
         initialContent={initialContent ?? ''}

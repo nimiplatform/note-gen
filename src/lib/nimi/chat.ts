@@ -1,13 +1,19 @@
 import type OpenAI from 'openai'
 import type { ReasoningEffort } from '@/app/core/setting/config'
-import type { NimiLocalAppTextMessage, NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app'
+import type { NimiAppAIConfigSelection } from '@nimiplatform/sdk/ai'
+import type {
+  NimiLocalAppTextMessage,
+  NimiLocalAppTextTurnInput,
+  NimiLocalAppTextTurnSpecInput,
+} from '@nimiplatform/sdk/app'
 import { requireNoteGenScope } from './session'
+import { NOTEGEN_SLOT_IDS } from './slots'
 import type { OpenAICompatibleClient } from '@/lib/nimi/chat-types'
 
 type Request = OpenAI.Chat.ChatCompletionCreateParams
 type Chunk = OpenAI.Chat.Completions.ChatCompletionChunk
 
-function turnInput(body: Request, configuration?: NimiLocalAppTextTurnInput['configuration']): NimiLocalAppTextTurnInput {
+function turnSpecInput(body: Request): NimiLocalAppTextTurnSpecInput {
   const calls = new Map<string, string>()
   const messages: NimiLocalAppTextMessage[] = body.messages.map(message => {
     const role = message.role
@@ -44,7 +50,7 @@ function turnInput(body: Request, configuration?: NimiLocalAppTextTurnInput['con
     description: tool.function.description, inputSchema: JSON.parse(JSON.stringify(tool.function.parameters ?? {})) }))
   const choice = body.tool_choice
   const toolChoice = typeof choice === 'object' ? { type: 'tool' as const, name: choice.function.name } : choice
-  return { messages, configuration, tools, toolChoice, temperature: body.temperature ?? undefined,
+  return { messages, tools, toolChoice, temperature: body.temperature ?? undefined,
     maxTokens: body.max_completion_tokens ?? body.max_tokens ?? undefined, topP: body.top_p ?? undefined,
     frequencyPenalty: body.frequency_penalty ?? undefined, presencePenalty: body.presence_penalty ?? undefined,
     stop: typeof body.stop === 'string' ? [body.stop] : body.stop ?? undefined,
@@ -56,22 +62,32 @@ function turnInput(body: Request, configuration?: NimiLocalAppTextTurnInput['con
 const finish = (reason: 'length' | 'stop' | 'tool-calls' | 'content-filter') =>
   reason === 'tool-calls' ? 'tool_calls' : reason === 'content-filter' ? 'content_filter' : reason
 
-export function createNoteGenChatClient(effort?: ReasoningEffort, configuration?: NimiLocalAppTextTurnInput['configuration']): OpenAICompatibleClient {
+export function createNoteGenChatClient(
+  effort?: ReasoningEffort,
+  selection: NimiAppAIConfigSelection = { slotId: NOTEGEN_SLOT_IDS.main },
+): OpenAICompatibleClient {
   const scope = requireNoteGenScope()
+  const resolvedSelection: NimiAppAIConfigSelection = {
+    slotId: NOTEGEN_SLOT_IDS.main,
+    ...selection,
+  }
   const create = async (body: Request, options?: { signal?: AbortSignal }) => {
     const signal = options?.signal ? AbortSignal.any([scope.signal, options.signal]) : scope.signal
     signal.throwIfAborted()
-    const base = turnInput(body, configuration)
-    const reasoning: NimiLocalAppTextTurnInput['reasoning'] = effort === 'none' ? { activation: 'disabled' } :
+    const base = turnSpecInput(body)
+    const reasoning: NimiLocalAppTextTurnSpecInput['reasoning'] = effort === 'none' ? { activation: 'disabled' } :
       effort ? { activation: 'required', effort: effort === 'max' ? 'maximum' : effort } : undefined
-    const input = { ...base, reasoning }
+    const spec: NimiLocalAppTextTurnSpecInput = { ...base, ...(reasoning ? { reasoning } : {}) }
     const created = Math.floor(Date.now() / 1000)
     if (!body.stream) {
-      const { output, traceId } = await scope.client.ai.scenario.execute({ type: 'text-generate', ...input }, { signal })
+      const { output, traceId } = await scope.client.ai.scenario.execute(
+        { type: 'text-generate', ...spec },
+        { signal, selection: resolvedSelection },
+      )
       signal.throwIfAborted()
       if (output.type !== 'text-generate') throw new Error('Unexpected Nimi text result.')
       const content = output.items.filter(item => item.type === 'text').map(item => item.text).join('')
-      const tool_calls = output.items.filter(item => item.type === 'tool-call').map(({toolCall}) => ({
+      const tool_calls = output.items.filter(item => item.type === 'tool-call').map(({ toolCall }) => ({
         id: toolCall.id, type: 'function' as const, function: { name: toolCall.name, arguments: JSON.stringify(toolCall.arguments) },
       }))
       return { id: traceId, created, model: body.model, object: 'chat.completion', choices: [{
@@ -79,7 +95,8 @@ export function createNoteGenChatClient(effort?: ReasoningEffort, configuration?
         message: { role: 'assistant', content, refusal: null, ...(tool_calls.length ? { tool_calls } : {}) },
       }] }
     }
-    const subscription = await scope.client.ai.text.streamTurn(input)
+    const turnInput: NimiLocalAppTextTurnInput = { ...spec, selection: resolvedSelection }
+    const subscription = await scope.client.ai.text.streamTurn(turnInput)
     const cancel = () => { void subscription.cancel().catch(() => {}) }
     signal.addEventListener('abort', cancel, { once: true })
     if (signal.aborted) { cancel(); signal.throwIfAborted() }

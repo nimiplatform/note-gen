@@ -72,7 +72,6 @@ type ArticleSyncListenerGlobal = typeof globalThis & {
 }
 
 // 缓存 Store 实例，避免每次都重新加载
-let storeInstance: Store | null = null
 type PendingArticleSave = {
   timer: ReturnType<typeof setTimeout> | null
   content: string
@@ -264,11 +263,8 @@ async function withRemoteTimeout<T>(promise: Promise<T>, path: string): Promise<
   }
 }
 
-async function getStore(): Promise<Store> {
-  if (!storeInstance) {
-    storeInstance = await Store.load('store.json')
-  }
-  return storeInstance
+function getStore(): Promise<Store> {
+  return Store.load('store.json')
 }
 
 async function updatePersistedEditorNavigation(
@@ -1101,6 +1097,7 @@ interface NoteState {
   loadFileStatsIfNeeded: () => Promise<void>
 
   fileTree: DirTree[]
+  fileTreeError: string | null
   fileTreeLoading: boolean
   fileTreeInitialized: boolean
   fileTreeWorkspaceKey: string | null
@@ -2370,6 +2367,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
       await get().flushPendingArticleSave(queuedSave.path)
     }
   },
+  fileTreeError: null,
   fileTreeLoading: false,
   updateFileStats: async (basePath: string, tree: DirTree[]) => {
     const workspace = await getWorkspacePath()
@@ -2426,9 +2424,9 @@ const useArticleStore = create<NoteState>((set, get) => ({
   },
   
   loadFileTree: async (options) => {
-    set({ fileTreeLoading: true })
+    set({ fileTreeLoading: true, fileTreeError: null })
     // 知识库状态不应阻塞文件树展示；初始化函数会合并并发请求。
-    void get().initVectorIndexedFiles()
+    if (!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) void get().initVectorIndexedFiles()
 
     // 必须先解析目标工作区，再决定是否复用现有文件树。
     const workspace = await getWorkspacePath()
@@ -3586,7 +3584,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
       set({ currentArticle: localContent, loading: false })
       // 检查文件的向量索引状态
       if (!isAbsoluteFsPath(actualPath)) {
-        get().checkFileVectorIndexed(actualPath)
+        if (!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) void get().checkFileVectorIndexed(actualPath)
       }
     } catch (error) {
       if (!isCurrentArticleRead()) return
@@ -3934,7 +3932,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
           }
 
           // 触发防抖向量计算
-          if (!isAbsoluteFsPath(savePath) && savePath.endsWith('.md')) {
+          if (!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && !isAbsoluteFsPath(savePath) && savePath.endsWith('.md')) {
             get().scheduleVectorCalculation(savePath, saveContent)
           }
 
@@ -3945,7 +3943,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
           }
 
           // 记录写作活动（独立事件日志，不受后续删除影响）
-          try {
+          if (!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) try {
             const { recordWritingActivity } = await import('@/db/activity')
             const fileName = savePath.split('/').pop() || savePath
             await recordWritingActivity({

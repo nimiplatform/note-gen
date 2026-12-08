@@ -26,7 +26,9 @@ export function FileActions() {
     setIsRefreshing(true)
     try {
       await loadFileTree({ skipRemoteSync: true })
-      await loadRemoteSyncFiles()
+      if (!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) await loadRemoteSyncFiles()
+    } catch (error) {
+      useArticleStore.setState({ fileTreeLoading: false, fileTreeError: error instanceof Error ? error.message : String(error) })
     } finally {
       setIsRefreshing(false)
     }

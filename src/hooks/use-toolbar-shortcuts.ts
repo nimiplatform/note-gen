@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import { isTauri } from '@tauri-apps/api/core'
 import { platform } from '@tauri-apps/plugin-os'
 import emitter from '@/lib/emitter'
 import useSettingStore from '@/stores/setting'
@@ -15,6 +16,7 @@ export function useToolbarShortcuts() {
   const enabledItemsRef = useRef<typeof recordToolbarConfig>([])
 
   useEffect(() => {
+    if (!isTauri()) return
     try {
       const p = platform()
       if (p === 'macos') {

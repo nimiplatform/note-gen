@@ -68,7 +68,7 @@ function isKnownTauriDevNoise(message: string) {
       message.includes('__nextjs_original-stack-frame')) &&
     (message.includes('access control') ||
       message.includes('getOriginalStackFrames') ||
-      message.includes('localhost:3456'))
+      (process.env.NODE_ENV === 'development' && message.includes(window.location.origin)))
   ) {
     return true
   }

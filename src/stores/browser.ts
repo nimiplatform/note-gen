@@ -26,16 +26,11 @@ interface BrowserLibraryState {
 const STORE_FILE = 'browser.json'
 const HISTORY_LIMIT = 200
 const SEARCH_ENGINES: BrowserSearchEngine[] = ['bing', 'google', 'baidu', 'duckduckgo']
-let storePromise: Promise<Store> | null = null
 let loadPromise: Promise<void> | null = null
 let saveQueue: Promise<void> = Promise.resolve()
 
 function getStore(): Promise<Store> {
-  storePromise ??= Store.load(STORE_FILE, { autoSave: false }).catch(error => {
-    storePromise = null
-    throw error
-  })
-  return storePromise
+  return Store.load(STORE_FILE, { autoSave: false })
 }
 
 function validEntry(value: unknown): value is BrowserEntry {

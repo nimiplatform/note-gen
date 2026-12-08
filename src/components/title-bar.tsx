@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { isTauri } from '@tauri-apps/api/core'
 import { platform } from '@tauri-apps/plugin-os'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { UnlistenFn } from '@tauri-apps/api/event'
@@ -105,6 +106,7 @@ export function TitleBar({ minimal = false }: { minimal?: boolean }) {
   useEffect(() => {
     // 检查是否为移动设备
     setIsMobile(isMobileDevice())
+    if (!isTauri()) return
     
     try {
       const p = platform()

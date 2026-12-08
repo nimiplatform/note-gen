@@ -46,17 +46,13 @@ import {
 } from '@/lib/editor-deactivation'
 
 // Store 实例缓存
-let storeInstance: Store | null = null
 let recordedShaWrite: Promise<void> = Promise.resolve()
 
 /**
  * 获取 Store 实例
  */
-async function getStore(): Promise<Store> {
-  if (!storeInstance) {
-    storeInstance = await Store.load('store.json')
-  }
-  return storeInstance
+function getStore(): Promise<Store> {
+  return Store.load('store.json')
 }
 
 /**

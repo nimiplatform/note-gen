@@ -1,4 +1,5 @@
 'use client'
+import { ThemeProvider } from "@/components/theme-provider";
 import { NimiAccess } from "@/components/nimi-access";
 import { Toaster } from "@/components/ui/sonner"
 import "./globals.css";
@@ -67,6 +68,7 @@ export default function RootLayout({
           </Script>
         </head>
         <body suppressHydrationWarning>
+          <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <NimiAccess>
           <ConsoleFilter />
           <DeveloperModeController />
@@ -82,6 +84,7 @@ export default function RootLayout({
           </Suspense>
           <Toaster closeButton richColors position="top-center" />
           </NimiAccess>
+          </ThemeProvider>
         </body>
       </html>
     </>

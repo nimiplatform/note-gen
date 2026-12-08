@@ -7,6 +7,10 @@ import { isMobileDevice } from '@/lib/check'
 export default function Home() {
   const router = useRouter()
   async function init() {
+    if (process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) {
+      router.replace('/core/main')
+      return
+    }
     const store = await Store.load('store.json')
     let currentPage = await store.get<string>('currentPage')
     if (currentPage?.startsWith('/core/knowledge') || currentPage?.startsWith('/mobile/knowledge')) {

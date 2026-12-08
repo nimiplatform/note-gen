@@ -60,7 +60,7 @@ export function LeftSidebar() {
       .map((view) => ({ title: resolvePluginViewTitle(plugin, view, locale, state?.settings), icon: getPluginIcon(view.icon), id: `${plugin.manifest.id}:${view.id}` })) : []
   })
   const allTabs = [
-    ...SIDEBAR_TABS.map((tab) => ({ ...tab, id: tab.title, title: t(`navigation.${tab.title === 'notes' ? 'record' : tab.title}`) })),
+    ...SIDEBAR_TABS.filter(tab => !process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG || tab.title === 'files').map((tab) => ({ ...tab, id: tab.title, title: t(`navigation.${tab.title === 'notes' ? 'record' : tab.title}`) })),
     ...(outlinePlacement === 'sidebar' ? [{ id: 'outline', title: t('navigation.outline'), icon: ListTree }] : []),
     ...pluginTabs,
   ]
@@ -129,7 +129,7 @@ export function LeftSidebar() {
                 leftSidebarTab !== "notes" && "pointer-events-none"
               )}
             >
-              <MarkActions />
+              {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && <MarkActions />}
             </motion.div>
             <motion.div
               initial={false}
@@ -142,7 +142,7 @@ export function LeftSidebar() {
                 leftSidebarTab !== "canvases" && "pointer-events-none"
               )}
             >
-              <CanvasActions />
+              {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && <CanvasActions />}
             </motion.div>
           </div>
         </div>
@@ -186,14 +186,14 @@ export function LeftSidebar() {
               value="notes"
               className="absolute inset-0 m-0 overflow-hidden data-[state=inactive]:hidden"
             >
-              <NoteSidebar />
+              {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && <NoteSidebar />}
             </TabsContent>
             <TabsContent
               forceMount
               value="canvases"
               className="absolute inset-0 m-0 overflow-hidden data-[state=inactive]:hidden"
             >
-              <CanvasSidebar />
+              {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && <CanvasSidebar />}
             </TabsContent>
           </div>
         </SidebarSearch>

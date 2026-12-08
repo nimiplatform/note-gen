@@ -16,7 +16,15 @@ const nextConfig: NextConfig = {
     silenceDeprecations: ['legacy-js-api'],
   },
   reactStrictMode: false,
-  turbopack: {},
+  turbopack: {
+    ...(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG
+      ? {
+          resolveAlias: {
+            '@/components/nimi-desktop-session.desktop': './src/components/nimi-desktop-session.web.ts',
+          },
+        }
+      : {}),
+  },
   devIndicators: false,
 };
 

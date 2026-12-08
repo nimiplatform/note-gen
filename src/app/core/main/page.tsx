@@ -257,6 +257,7 @@ function ResizableWrapper() {
 
     // 中间和右侧之间的分隔条
     // 中间面板可见时作为右侧边界；仅左侧可见时保留右侧折叠句柄
+    if (process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) return panels
     const shouldShowRightHandle = centerPanelVisible
       || (!centerPanelVisible && leftSidebarVisible && !rightSidebarVisible)
     const isRightHandleCollapsed = rightPanelCollapsed || !rightSidebarVisible

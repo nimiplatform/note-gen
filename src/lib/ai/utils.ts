@@ -1,6 +1,7 @@
 import { loadWebSearchSettings } from '@/lib/web-search/settings'
 import { createNoteGenChatClient } from '@/lib/nimi/chat'
 import { requireNoteGenScope } from '@/lib/nimi/session'
+import { describeEffectiveSelection, NOTEGEN_SLOT_IDS } from '@/lib/nimi/slots'
 import { toast } from "@/hooks/use-toast";
 import { Store } from "@/lib/nimi/preferences";
 import type OpenAI from 'openai';
@@ -63,27 +64,43 @@ export async function getSystemPromptContent(): Promise<string> {
  * 获取AI设置
  */
 export async function getAISettings(slot = 'primaryModel'): Promise<AiConfig | undefined> {
-  const preferences = await Store.load('nimi-model-slots.json')
-  return readTextConfiguration(await preferences.get<string>(slot))
+  void slot
+  return readTextConfiguration()
 }
 
 export async function getAISettingsByModelId(modelId: string): Promise<AiConfig | undefined> {
-  return readTextConfiguration(modelId)
+  void modelId
+  return readTextConfiguration()
 }
 
-async function readTextConfiguration(configRef?: string): Promise<AiConfig | undefined> {
+async function readTextConfiguration(): Promise<AiConfig | undefined> {
   const scope = requireNoteGenScope()
-  const snapshot = await scope.client.aiConfig.get(configRef ? { configRef } : undefined)
+  const slotId = NOTEGEN_SLOT_IDS.main
+  const snapshot = await scope.client.aiConfig.get({ slotId })
   scope.signal.throwIfAborted()
   const selection = snapshot.effectiveSelections.find(item => item.capabilityContract === 'text.generate')
-  if (!snapshot.record || selection?.state !== 'ready') return undefined
+  if (selection?.state !== 'ready') return undefined
   const search = await loadWebSearchSettings()
   scope.signal.throwIfAborted()
-  return { enableWebSearch: search.basicEnabled || search.thirdPartyEnabled,
-    enableBasicWebSearch: search.basicEnabled, enableThirdPartyWebSearch: search.thirdPartyEnabled,
-    webSearchProviderOrder: search.providerOrder, webSearchApiKeys: search.apiKeys, webSearchProvider: search.provider,
-    nimiReasoning: selection.reasoningInput, key: snapshot.record.configRef, title: snapshot.record.name, model: snapshot.record.name, enableStream: true,
-    contextWindow: selection.contextWindowTokens, nimiConfigRevision: snapshot.record.revision }
+  const label = describeEffectiveSelection(selection) || 'Nimi AI'
+  const profile = selection.capabilityProfile
+  const nimiReasoning = profile?.detail?.oneofKind === 'text' ? profile.detail.text.reasoning : undefined
+  const revision = snapshot.record?.revision || snapshot.revision || undefined
+  return {
+    enableWebSearch: search.basicEnabled || search.thirdPartyEnabled,
+    enableBasicWebSearch: search.basicEnabled,
+    enableThirdPartyWebSearch: search.thirdPartyEnabled,
+    webSearchProviderOrder: search.providerOrder,
+    webSearchApiKeys: search.apiKeys,
+    webSearchProvider: search.provider,
+    nimiReasoning,
+    key: slotId,
+    title: label,
+    model: label,
+    enableStream: true,
+    contextWindow: profile?.contextWindowTokens,
+    nimiConfigRevision: revision,
+  }
 }
 
 export async function getEditorAISettings(): Promise<AiConfig | undefined> {
@@ -318,9 +335,10 @@ export async function prepareMessages(
  * 创建OpenAI客户端，适用于所有AI类型
  */
 export async function createOpenAIClient(config?: AiConfig): Promise<OpenAICompatibleClient> {
-  return createNoteGenChatClient(config?.reasoningEffort, config?.nimiConfigRevision
-    ? { configRef: config.key, expectedRevision: config.nimiConfigRevision }
-    : undefined)
+  return createNoteGenChatClient(config?.reasoningEffort, {
+    slotId: NOTEGEN_SLOT_IDS.main,
+    ...(config?.nimiConfigRevision ? { expectedRevision: config.nimiConfigRevision } : {}),
+  })
 }
 
 type ReasoningAssistantToolCallMessage = OpenAI.Chat.ChatCompletionAssistantMessageParam & {

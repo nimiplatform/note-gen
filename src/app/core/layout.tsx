@@ -1,6 +1,5 @@
 'use client'
 
-import { ThemeProvider } from "@/components/theme-provider"
 import { CloseBehaviorGuard } from "@/components/close-behavior-guard"
 import useSettingStore from "@/stores/setting"
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +24,7 @@ import { reportAppStart } from "@/lib/event-report"
 import { TitleBar } from "@/components/title-bar"
 import { Store } from '@/lib/nimi/preferences'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { invoke } from '@tauri-apps/api/core'
+import { isTauri, invoke } from '@tauri-apps/api/core'
 import { TextSizeProvider } from "@/contexts/text-size-context"
 import { SyncConfirmDialog } from "@/components/sync-confirm-dialog"
 import { applyThemeColors } from "@/lib/theme-utils"
@@ -78,6 +77,7 @@ export default function RootLayout({
   const showSetup = pluginsReady && setupVisible
 
   useEffect(() => {
+    if (!isTauri()) return
     let cancelled = false
     let unlistenPluginInstall: (() => void) | undefined
     const handlePluginInstall = (request: { pluginId?: unknown }) => {
@@ -97,6 +97,7 @@ export default function RootLayout({
   }, [openPluginInstall])
 
   useEffect(() => {
+    if (!isTauri()) return
     let cancelled = false
     let unlistenOpenFiles: (() => void) | undefined
 
@@ -156,6 +157,7 @@ export default function RootLayout({
   }, [pathname, router, toast])
 
   useEffect(() => {
+    if (!isTauri()) return
     const recordToolLabels: Record<string, string> = {
       text: t('record.mark.type.text'),
       recording: t('record.mark.type.recording'),
@@ -192,6 +194,7 @@ export default function RootLayout({
   }, [recordToolbarConfig, screenshotShortcut, shortcutsInitialized, recordingShortcut, t])
 
   useEffect(() => {
+    if (!isTauri()) return
     let cancelled = false
     let unlistenTrayAction: (() => void) | undefined
     let unlistenOpenSettings: (() => void) | undefined
@@ -350,11 +353,13 @@ export default function RootLayout({
     let stopQuickRecord: (() => void) | undefined
     let stopWiki: (() => void) | undefined
 
-    void reportAppStart()
+    if (isTauri()) void reportAppStart()
 
     const initializeApp = async () => {
       try {
-        await initSettingData()
+        const web = Boolean(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG)
+        await initSettingData(web ? { hydrateOnly: true } : undefined)
+        if (web || cancelled) return
         initMainHosting()
 
         // 先完成数据库和默认工作区初始化，避免首次启动时其他逻辑抢先读取空目录或未建表数据库。
@@ -526,29 +531,24 @@ export default function RootLayout({
   }, [pathname, router])
 
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-    >
       <TextSizeProvider>
-        <TitleBar minimal={showSetup} />
-        <main inert={showSetup} aria-hidden={showSetup} className="flex flex-1 flex-col overflow-hidden w-full h-[calc(100vh-36px)] mt-9">
+        {!process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG && <TitleBar minimal={showSetup} />}
+        <main inert={showSetup} aria-hidden={showSetup} className={process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden" : "flex flex-1 flex-col overflow-hidden w-full h-[calc(100vh-36px)] mt-9"}>
           {children}
         </main>
         {!showSetup && <SettingsDialog />}
         <InitialSetupScreen ready={pluginsReady} />
         <SyncConfirmDialog />
         <MemoryAutoNotifications />
+        {isTauri() && <>
         <WebClipperBridge />
         <DesktopScreenshotBridge ready={pluginsReady} />
         <LocalMcpBridge />
         <PluginHostBridge ready={pluginsReady} locale={currentLocale} />
+        </>}
         <PluginCommandPalette />
         <PluginDialogHost />
-        <CloseBehaviorGuard />
+        {isTauri() && <CloseBehaviorGuard />}
       </TextSizeProvider>
-    </ThemeProvider>
   );
 }
