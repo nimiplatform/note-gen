@@ -1,12 +1,29 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  parseAppManifestV2,
+  projectShellBootstrapFromManifest,
+} from '@nimiplatform/app-tools/vite';
 import createNextIntlPlugin from 'next-intl/plugin';
 import type { NextConfig } from "next";
 
 
 const withNextIntl = createNextIntlPlugin();
+const manifestPath = existsSync(path.join(process.cwd(), 'nimi.app.yaml'))
+  ? path.join(process.cwd(), 'nimi.app.yaml')
+  : path.join(path.dirname(fileURLToPath(import.meta.url)), 'nimi.app.yaml');
+const desktopShellBootstrap = projectShellBootstrapFromManifest(
+  parseAppManifestV2(readFileSync(manifestPath, 'utf8')),
+  { carrier: 'native' },
+);
 
 const nextConfig: NextConfig = {
   /* config options here */
   output: "export",
+  env: {
+    NEXT_PUBLIC_NIMI_SHELL_BOOTSTRAP: JSON.stringify(desktopShellBootstrap),
+  },
   images: {
     unoptimized: true,
   },

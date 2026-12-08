@@ -14,7 +14,7 @@ import {
 import { AiSettings } from '@/app/core/setting/ai/ai-settings'
 import { readNimiModelChoices } from '@/lib/nimi/model-choices'
 import { bindNoteGenSession } from '@/lib/nimi/session'
-import { NOTEGEN_AI_SLOTS, NOTEGEN_APP_ID } from '@/lib/nimi/slots'
+import { NOTEGEN_APP_ID } from '@/lib/nimi/slots'
 import useSettingStore from '@/stores/setting'
 
 const isWebCarrier = Boolean(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG)
@@ -29,20 +29,27 @@ function detectLanguage(): 'zh' | 'en' {
   return 'en'
 }
 
-function ensureDesktopShellBootstrap(doc: Document, language: 'zh' | 'en'): HTMLScriptElement | null {
+function readDesktopShellBootstrap(): NimiShellBootstrap | null {
+  if (typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined') {
+    return __NIMI_APP_SHELL_BOOTSTRAP__
+  }
+  const raw = process.env.NEXT_PUBLIC_NIMI_SHELL_BOOTSTRAP
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as NimiShellBootstrap
+  } catch {
+    return null
+  }
+}
+
+function ensureDesktopShellBootstrap(doc: Document): HTMLScriptElement | null {
   if (doc.getElementById('nimi-shell-bootstrap')) return null
+  const projected = readDesktopShellBootstrap()
+  if (!projected) return null
   const bootstrap: NimiShellBootstrap = {
-    appId: NOTEGEN_APP_ID,
-    displayName: 'NoteGen',
-    description: language === 'zh'
-      ? '打开主电脑上的 Markdown 笔记，记录灵感，用写作助手整理要点。'
-      : 'Open Markdown notes from your PC, capture ideas and turn them into a summary with the writing assistant.',
+    ...projected,
     iconUrl: '/app-icon.png',
     introductionUrl: '/apps/note-gen',
-    surfaceTone: 'light',
-    accessMode: 'auth-required',
-    carrier: 'native',
-    aiSlots: NOTEGEN_AI_SLOTS,
   }
   const script = doc.createElement('script')
   script.id = 'nimi-shell-bootstrap'
@@ -213,7 +220,7 @@ export function NimiAccess({ children }: { children: ReactNode }) {
       const { createNoteGenDesktopShellSession } = await import('@/components/nimi-desktop-session.desktop')
       if (stopped) return
 
-      createdBootstrap = ensureDesktopShellBootstrap(document, language)
+      createdBootstrap = ensureDesktopShellBootstrap(document)
       const { session: created, shell } = createNoteGenDesktopShellSession(
         NOTEGEN_APP_ID,
         containerRef.current ?? document.body,
