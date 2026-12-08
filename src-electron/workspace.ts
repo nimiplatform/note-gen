@@ -14,7 +14,8 @@ const entrySchema = {type:'object', properties: { name:relativePath, isFile:{typ
 const definitions = [
   ['list', 'List Markdown notes and folders', 'read', schema({path:relativePath},['path']), schema({entries:{type:'array',items:entrySchema}},['entries'])],
   ['read', 'Read a Markdown note', 'read', schema({path:relativePath},['path']), schema({text},['text'])],
-  ['write', 'Save a Markdown note', 'write', schema({path:relativePath,text,createNew:{type:'boolean'}},['path','text']), schema({saved:{type:'boolean'}},['saved'])],
+  ['write', 'Save a Markdown note', 'write', schema({path:relativePath,text},['path','text']), schema({saved:{type:'boolean'}},['saved'])],
+  ['create', 'Create a Markdown note', 'write', schema({path:relativePath,text},['path','text']), schema({saved:{type:'boolean'}},['saved'])],
   ['rename', 'Rename a Markdown note', 'write', schema({path:relativePath,newPath:relativePath},['path','newPath']), schema({saved:{type:'boolean'}},['saved'])],
   ['mkdir', 'Create a note folder', 'write', schema({path:relativePath},['path']), schema({saved:{type:'boolean'}},['saved'])],
   ['exists', 'Check a note or folder', 'read', schema({path:relativePath},['path']), schema({exists:{type:'boolean'}},['exists'])],
@@ -79,12 +80,12 @@ export function noteWorkspace(profile: string) {
       if(remote && (await lstat(file)).size>maxNoteBytes)throw new Error('NOTE_TOO_LARGE')
       return {text:await readFile(file,'utf8')}
     }
-    if(name==='note.write' && typeof payload.text==='string') {
+    if((name==='note.write' || name==='note.create') && typeof payload.text==='string') {
       if(remote && Buffer.byteLength(payload.text)>maxNoteBytes)throw new Error('NOTE_TOO_LARGE')
       const temp=path.join(path.dirname(file),'.notegen-'+randomUUID())
       try {
         await writeFile(temp,payload.text,{flag:'wx',mode:0o600})
-        if (payload.createNew === true) await link(temp,file)
+        if (name === 'note.create' || payload.createNew === true) await link(temp,file)
         else await rename(temp,file)
       }
       finally {await unlink(temp).catch(error=>{if(error.code!=='ENOENT')throw error})}
@@ -115,7 +116,19 @@ export function noteWorkspace(profile: string) {
       if(target){const ref=target;target=''; await integration.unregisterProvider({targetRef:ref})}
     }
     async function listen() {
-      const registration = await integration.registerProvider({integrationId:id,displayName:'NoteGen',skill:'Browse, read and save Markdown notes in the primary PC workspace.',operations})
+      const descriptor = { integrationId: id, displayName: 'NoteGen', skill: 'Browse, read and save Markdown notes in the primary PC workspace.', operations }
+      let registration
+      try {
+        registration = await integration.registerProvider(descriptor)
+      } catch (error) {
+        // Some development registrations already pinned the later optional
+        // createNew field. Runtime requires each historical operation's exact schema.
+        if ((error as { reasonMetadata?: { integration_reason?: string } }).reasonMetadata?.integration_reason !== 'INTEGRATION_PROVIDER_CONTRACT_CHANGED') throw error
+        const existingWrite = schema({path:relativePath,text,createNew:{type:'boolean'}},['path','text'])
+        registration = await integration.registerProvider({ ...descriptor,
+          operations: operations.map(op => op.name === 'note.write' ? { ...op, inputSchemaJson: existingWrite } : op),
+        })
+      }
       target=registration.targetRef
       if(stopped){await stop();return}
       while(!stopped) {
@@ -131,7 +144,11 @@ export function noteWorkspace(profile: string) {
         }
       }
     }
-    void listen().catch(async()=>{if(!stopped){console.error('NoteGen Web workspace is unavailable');await stop().catch(()=>{})}})
+    void listen().catch(async error => {
+      if (stopped) return
+      console.error('NoteGen workspace provider failed:', error instanceof Error ? error.message : String(error))
+      await stop().catch(() => {})
+    })
     return ()=>{void stop().catch(()=>{})}
   }
   return {commands,provide}
