@@ -43,12 +43,7 @@ export function ReadAloudControl({ chat, translatedContent }: ReadAloudControlPr
         return
       }
       
-      // 获取当前音频模型的speed配置
-      const { aiModelList, audioModel } = useSettingStore.getState()
-      const audioConfig = aiModelList.find(config => config.key === audioModel)
-      const speed = audioConfig?.speed
-      
-      // 调用新的音频API，传入voice、speed和状态回调
+      const speed = useSettingStore.getState().readAloudSpeed
       await textToSpeechAndPlay(textToRead, undefined, speed, (playing: boolean) => {
         setIsPlaying(playing)
         if (playing) {
@@ -57,10 +52,9 @@ export function ReadAloudControl({ chat, translatedContent }: ReadAloudControlPr
       })
     } catch (error) {
       console.error('朗读失败:', error)
-      // 可以在这里添加错误提示
+      setIsPlaying(false)
     } finally {
       setIsLoading(false)
-      setIsPlaying(false)
     }
   }
 

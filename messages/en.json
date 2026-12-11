@@ -1784,7 +1784,7 @@
     },
     "audio": {
       "title": "Audio Settings",
-      "desc": "Here, you can configure audio settings, including text-to-speech (TTS) and speech-to-text (STT) functions.",
+      "desc": "Choose how to read messages aloud and transcribe recordings.",
       "mode": {
         "title": "Mode",
         "auto": "Auto (Recommended)",
@@ -1794,14 +1794,14 @@
       "tts": {
         "title": "Text-to-Speech (TTS)",
         "desc": "Configure read aloud functionality to provide voice playback for chat content.",
-        "modeDesc": "Prefer browser and system voices by default, and use a model only when needed for a better experience.",
+        "modeDesc": "Auto uses the system voice when available, then the selected speech model.",
         "model": {
           "title": "TTS Model",
           "desc": "Optional. Configure a model to enhance auto mode or to power model-only mode."
         },
         "speed": {
           "title": "Speech Rate",
-          "desc": "Adjust the playback speed of the voice, ranging from 0.5x to 2x speed, with 1x being the normal speed."
+          "desc": "Applies to system voices and generated audio."
         }
       },
       "stt": {
@@ -3418,9 +3418,9 @@
       }
     },
     "ai": {
-      "title": "Model Platforms",
-      "menuTitle": "Model Services",
-      "desc": "Manage AI model platforms, credentials, and models for chat, organization, knowledge base, and voice features in one place.",
+      "title": "Writing and search",
+      "menuTitle": "AI models",
+      "desc": "Chat, the editor and wiki pages use the same text model. Use the Nimi button at the edge of the window to choose models for search and speech.",
       "providersTitle": "Model platforms",
       "providersDesc": "Choose a platform, then configure its connection and available models separately.",
       "providerListTitle": "Model platforms",
@@ -6950,7 +6950,7 @@
     "open": "Open Wiki folder",
     "enabled": "Enable LLM Wiki",
     "model": "Organization model",
-    "modelDescription": "Use the primary model by default, or choose a dedicated model.",
+    "modelDescription": "Wiki pages use the same text model as chat.",
     "inheritModel": "Use primary model",
     "scopeTitle": "Source scope",
     "scopeDescription": "Choose notes or folders to organize. Once started, new and edited notes update the Wiki automatically.",
@@ -7224,10 +7224,10 @@
     },
     "model": {
       "title": "Choose a chat model",
-      "description": "Use this model for conversations and for turning your captures into notes.",
+      "description": "A text model helps turn captures into notes. You can start writing now and choose one later.",
       "chatHint": "Choose an AI model to start chatting.",
       "chatAction": "Choose a model",
-      "save": "Use this model",
+      "save": "Done",
       "choose": "Choose how to configure a model",
       "free": "Built-in NoteGen model",
       "freeDescription": "No API key needed. When the daily allowance runs out, NoteGen switches to a fallback model.",

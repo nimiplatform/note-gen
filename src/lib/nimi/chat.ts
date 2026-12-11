@@ -128,5 +128,5 @@ export function createNoteGenChatClient(
     return stream()
   }
   return { chat: { completions: { create: create as OpenAICompatibleClient['chat']['completions']['create'] } },
-    models: { list: async () => { throw new Error('Open the NoteGen model settings to select a Nimi configuration.') } } }
+    models: { list: async () => { throw new Error('Choose a text model with the Nimi button at the edge of the window.') } } }
 }

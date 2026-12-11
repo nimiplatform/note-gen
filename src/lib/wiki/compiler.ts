@@ -268,7 +268,7 @@ export async function compileWikiSource(
   if (state.contentHash !== document.source.contentHash) throw new WikiSourceChangedError()
   let revision = await findWikiRevision(context.id, inputHash)
   if (!revision) {
-    const session = await createWikiAiSession(settings.modelId, settings.language)
+    const session = await createWikiAiSession(settings.language)
     const topics = await createWikiTopicCatalog(context.id, settings, document.source.syncDomain)
     const usage = emptyUsage()
     const segments: WikiSegmentCache[] = []
@@ -371,7 +371,7 @@ export async function compileWikiTopic(
   // footnotes or malformed Markdown go through the same validated formatter.
   if (body && wikiCitationIssues(body, allowed).length) body = ''
   if (!body) {
-    const session = await createWikiAiSession(settings.modelId, settings.language)
+    const session = await createWikiAiSession(settings.language)
     const instructions = `Write a coherent wiki topic page in language ${settings.language} for "${topic.title}".
 Use only supplied contributions. Distinguish disagreements; do not silently choose one version.
 Every factual paragraph must cite its supporting source reference numbers as [1], [2], etc.

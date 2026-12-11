@@ -13,11 +13,7 @@ export function VlmSetting() {
         <ItemDescription className="line-clamp-none">{t('desc')}</ItemDescription>
       </ItemContent>
       <ItemActions className='max-md:w-full max-md:justify-start'>
-        <ModelSelect
-          modelKey={'imageMethod'}
-          emptyLabel={t('noModel')}
-          clearTooltip={t('clearModel')}
-        />
+        <ModelSelect slotId="main" />
       </ItemActions>
     </Item>
   )

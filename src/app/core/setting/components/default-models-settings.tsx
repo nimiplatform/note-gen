@@ -35,7 +35,7 @@ export function DefaultModelsSettings({ type }: DefaultModelsSettingsProps) {
               <ItemDescription>{t('record.model.markDesc.desc')}</ItemDescription>
             </ItemContent>
             <ItemActions>
-              <ModelSelect modelKey="markDesc" />
+              <ModelSelect slotId="main" />
             </ItemActions>
           </Item>
         )}
@@ -51,11 +51,7 @@ export function DefaultModelsSettings({ type }: DefaultModelsSettingsProps) {
               <ItemDescription>{t('defaultModels.followPrimary.desc')}</ItemDescription>
             </ItemContent>
             <ItemActions>
-              <ModelSelect
-                modelKey="editor"
-                emptyLabel={t('defaultModels.followPrimary.value')}
-                clearTooltip={t('defaultModels.followPrimary.value')}
-              />
+              <ModelSelect slotId="main" />
             </ItemActions>
           </Item>
         )}

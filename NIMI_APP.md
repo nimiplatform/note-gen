@@ -2,7 +2,7 @@
 
 Open **New note** in NoteGen on your PC, name the file and start writing in Markdown. Type `/` on a blank line and choose **Summarize** to draft a summary of the current note. Review the suggestion and accept it to keep it in the file.
 
-In **Model settings**, select **Apply local models** to use the models selected on your PC. You can also choose a local model or a cloud connector for each task. Text generation powers the writing assistant. Embeddings, document reranking, transcription and speech have separate settings. Cloud requests send the submitted content to the selected service.
+To use chat or summarize a note, choose a text model with the Nimi button at the edge of the window. Search, transcription and read-aloud have separate choices. A cloud model receives the content you submit.
 
 ## Work in your browser
 

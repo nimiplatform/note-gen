@@ -1,8 +1,4 @@
-import { Store } from '@/lib/nimi/preferences'
 import type { AiConfig, ModelConfig } from '@/app/core/setting/config'
-import useChatStore from '@/stores/chat'
-import useSettingStore from '@/stores/setting'
-import useTagStore from '@/stores/tag'
 
 export interface GroupedChatModel {
   configKey: string
@@ -76,48 +72,4 @@ export function parseModelChangeMarker(content?: string): ModelChangeMarker | nu
   } catch {
     return null
   }
-}
-
-export async function changePrimaryChatModel(input: {
-  modelId: string
-  modelName: string
-  previousModelName: string
-}) {
-  const settingState = useSettingStore.getState()
-  const previousModelId = settingState.primaryModel
-  if (previousModelId === input.modelId) {
-    return { changed: false, appliesNextTurn: false, hasConversationHistory: false }
-  }
-
-  const chatState = useChatStore.getState()
-  const appliesNextTurn = chatState.loading || chatState.agentState.isRunning
-
-  useChatStore.getState().setReasoningOverride(null)
-  settingState.setPrimaryModel(input.modelId)
-  const store = await Store.load('store.json')
-  await store.set('primaryModel', input.modelId)
-  await store.save()
-
-  const hasConversationHistory = chatState.chats.some(chat =>
-    chat.type === 'chat' || chat.type === 'note' || chat.type === 'clipboard'
-  )
-  if (
-    previousModelId
-    && (chatState.currentConversationId || chatState.isTemporaryConversation)
-    && hasConversationHistory
-  ) {
-    await chatState.insert({
-      tagId: chatState.chats.at(-1)?.tagId ?? useTagStore.getState().currentTagId,
-      role: 'system',
-      type: 'model_change',
-      inserted: false,
-      content: JSON.stringify({
-        fromModel: input.previousModelName || previousModelId,
-        toModel: input.modelName || input.modelId,
-        appliesNextTurn,
-      } satisfies ModelChangeMarker),
-    })
-  }
-
-  return { changed: true, appliesNextTurn, hasConversationHistory }
 }

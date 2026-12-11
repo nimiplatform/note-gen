@@ -1,8 +1,7 @@
-import { Store } from '@/lib/nimi/preferences'
 import type OpenAI from 'openai'
 import { z } from 'zod'
 import type { AiConfig } from '@/app/core/setting/config'
-import { createOpenAIClient, getAISettingsByModelId, withFastAiRequestOptions } from '@/lib/ai/utils'
+import { createOpenAIClient, getAISettings, withFastAiRequestOptions } from '@/lib/ai/utils'
 import { resolveModelCapacity, parseContextOverflowError } from '@/lib/ai/model-capacity'
 import { estimateTokens, getTokenWeight, TOKEN_WEIGHT_SCALE, tokenWeightOfCodeUnit } from '@/lib/ai/token-counter'
 
@@ -40,14 +39,12 @@ export function isWikiConfigurationError(error: unknown) {
   return /WIKI_MODEL_NOT_CONFIGURED|401|403|authentication|unauthorized|invalid.api.key|insufficient.quota|quota.exceeded|余额|额度|配额/i.test(message)
 }
 
-export async function createWikiAiSession(modelId: string | null | undefined, language: string): Promise<WikiAiSession> {
-  const store = await Store.load('store.json')
-  const selectedModel = modelId || await store.get<string>('primaryModel') || ''
-  const config = await getAISettingsByModelId(selectedModel)
+export async function createWikiAiSession(language: string): Promise<WikiAiSession> {
+  const config = await getAISettings()
   if (!config?.model) throw new Error('WIKI_MODEL_NOT_CONFIGURED')
   const { contextWindow } = await resolveModelCapacity(config)
   return {
-    modelId: selectedModel,
+    modelId: config.key,
     config: { ...config },
     contextWindow,
     outputBudget: Math.max(256, Math.min(4096, config.maxTokens || 4096, Math.floor(contextWindow / 4))),

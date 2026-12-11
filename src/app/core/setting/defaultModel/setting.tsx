@@ -25,7 +25,7 @@ export function Setting() {
           <ItemDescription>{option.desc}</ItemDescription>
         </ItemContent>
         <ItemActions>
-          <ModelSelect modelKey={option.modelKey} />
+          <ModelSelect slotId="main" />
         </ItemActions>
       </Item>
       ))}

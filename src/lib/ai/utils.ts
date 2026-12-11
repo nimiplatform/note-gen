@@ -104,7 +104,7 @@ async function readTextConfiguration(): Promise<AiConfig | undefined> {
 }
 
 export async function getEditorAISettings(): Promise<AiConfig | undefined> {
-  return await getAISettings('editorModel') || await getAISettings('primaryModel')
+  return getAISettings()
 }
 
 export function getChatTokenLimitParams(
@@ -122,7 +122,10 @@ export function getChatTokenLimitParams(
  */
 export function hasTextConfiguration(config: AiConfig | undefined): boolean {
   if (config) return true
-  toast({ title: 'AI', description: '请在 NoteGen 的 Nimi 模型设置中配置文本生成。', variant: 'destructive' })
+  const zh = normalizeLocale(localStorage.getItem(LANGUAGE_STORAGE_KEY)) === 'zh'
+  toast({ title: zh ? '写作助手' : 'Writing assistant',
+    description: zh ? '点窗口边缘的 Nimi 按钮，选择文本模型。' : 'Choose a text model with the Nimi button at the edge of the window.',
+    variant: 'destructive' })
   return false
 }
 

@@ -11,7 +11,6 @@ import {
   type NimiShellBootstrap,
   type NimiShellElement,
 } from '@nimiplatform/app-shell'
-import { AiSettings } from '@/app/core/setting/ai/ai-settings'
 import { readNimiModelChoices } from '@/lib/nimi/model-choices'
 import { bindNoteGenSession } from '@/lib/nimi/session'
 import { NOTEGEN_APP_ID } from '@/lib/nimi/slots'
@@ -72,79 +71,29 @@ function NoteWorkspace({ children, scope, language }: {
   scope: NimiAppScope | null
   language: 'zh' | 'en'
 }) {
-  const [modelsOpen, setModelsOpen] = useState(false)
-  const [textReady, setTextReady] = useState<boolean>()
-  const [slotTick, setSlotTick] = useState(0)
-  const zh = language === 'zh'
-
   useEffect(() => {
-    const onSlotChange = () => setSlotTick(tick => tick + 1)
-    document.addEventListener('nimi:slot-change', onSlotChange)
-    return () => document.removeEventListener('nimi:slot-change', onSlotChange)
-  }, [])
-
-  useEffect(() => {
-    if (!scope || modelsOpen) return
-    let active = true
-    void readNimiModelChoices().then(fields => {
-      if (active && !scope.signal.aborted) {
-        useSettingStore.setState(fields)
-        setTextReady(Boolean(fields.editorModel))
-      }
-    }).catch(error => {
-      if (active && !scope.signal.aborted) console.error('Could not read NoteGen model choices', error)
-    })
-    return () => { active = false }
-  }, [scope, modelsOpen, slotTick])
+    const refresh = () => {
+      useSettingStore.setState(readNimiModelChoices(scope && !scope.signal.aborted ? getNimiShell() : null))
+    }
+    refresh()
+    document.addEventListener('nimi:slot-change', refresh)
+    return () => {
+      document.removeEventListener('nimi:slot-change', refresh)
+      useSettingStore.setState(readNimiModelChoices(null))
+    }
+  }, [scope])
 
   return (
-    <>
-      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-end gap-2 border-b bg-background px-3 py-1 text-sm text-foreground">
-        {isWebCarrier && (
-          <span className="mr-auto inline-flex items-center gap-2 font-semibold">
-            <img src="/app-icon.png" width="24" height="24" alt="" />
-            NoteGen
-          </span>
-        )}
-        {!scope && (
-          <span role="status" className="mr-auto">
-            {zh
-              ? '可继续编辑。重新连接主电脑后即可保存笔记和使用 AI。'
-              : 'Keep editing. Reconnect your PC to save notes and use AI.'}
-          </span>
-        )}
-        {scope && !modelsOpen && textReady === false && (
-          <span className="mr-auto">
-            {zh ? '选择文本生成模型即可使用写作助手。' : 'Choose a text model to use the writing assistant.'}
-          </span>
-        )}
-        {scope && <nimi-model-pill slot-id="main" />}
-        <button
-          type="button"
-          aria-expanded={modelsOpen}
-          disabled={!scope && !modelsOpen}
-          className="rounded px-2 py-1 hover:bg-muted focus-visible:outline disabled:opacity-50"
-          onClick={() => setModelsOpen(open => !open)}
-        >
-          {modelsOpen ? (zh ? '返回笔记' : 'Back to notes') : (zh ? '模型设置' : 'Model settings')}
-        </button>
-        <nimi-status-pill variant={isWebCarrier ? 'pill' : 'compact'} align="end" />
-      </header>
-      {modelsOpen && (
-        <section
-          aria-labelledby="notegen-models-title"
-          className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto bg-background p-4 text-foreground sm:p-6"
-        >
-          <h2 id="notegen-models-title" className="mb-4 text-lg font-semibold">
-            {zh ? '模型设置' : 'Model settings'}
-          </h2>
-          <AiSettings />
-        </section>
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {!scope && (
+        <p role="status" className="border-b px-3 py-1 text-sm">
+          {language === 'zh'
+            ? '可继续编辑。重新连接主电脑后即可保存笔记和使用 AI。'
+            : 'Keep editing. Reconnect your PC to save notes and use AI.'}
+        </p>
       )}
-      <div className={modelsOpen ? 'hidden' : 'relative flex min-h-0 flex-1 flex-col overflow-hidden'}>
-        {children}
-      </div>
-    </>
+      {children}
+    </div>
   )
 }
 

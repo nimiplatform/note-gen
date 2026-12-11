@@ -27,7 +27,7 @@ export function ModelSettings() {
           <ItemDescription>{t('markDesc.desc')}</ItemDescription>
         </ItemContent>
         <ItemActions>
-          <ModelSelect modelKey="markDesc" />
+          <ModelSelect slotId="main" />
         </ItemActions>
       </Item>
     </SettingSection>

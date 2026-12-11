@@ -1,13 +1,13 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { AiSettings } from '@/app/core/setting/ai/ai-settings'
+import { ModelSelect } from '@/app/core/setting/components/model-select'
 import { SetupStepActions, type SetupStepProps } from './setup-step-actions'
 
-export function SetupModelStep({ onNext, onBack, mobile }: SetupStepProps) {
+export function SetupModelStep({ onNext, onBack }: SetupStepProps) {
   const t = useTranslations('initialSetup')
   return <div className="space-y-4">
-    <AiSettings mobile={mobile} embedded />
+    <ModelSelect slotId="main" />
     <SetupStepActions onBack={onBack} nextLabel={t('model.save')} onNext={onNext} />
   </div>
 }

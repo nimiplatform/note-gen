@@ -88,10 +88,7 @@ export function WikiAdvancedSettings({ settings, contextId, busy, onUpdate, labe
             <ItemDescription>{t('modelDescription')}</ItemDescription>
           </ItemContent>
           <ItemActions inert={busy} className="w-full min-w-0 max-w-full @xl:w-auto [&>div]:max-w-full [&_[role=combobox]]:max-w-full">
-            <ModelSelect
-              modelKey="wiki" value={settings.modelId || ''} persistSelection={false} emptyLabel={t('inheritModel')}
-              onValueChange={modelId => onUpdate({ modelId: modelId || null })}
-            />
+            <ModelSelect slotId="main" />
           </ItemActions>
         </Item>
         <Item variant="outline">

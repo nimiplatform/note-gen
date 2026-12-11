@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useCallback } from "react"
 import useSettingStore, { useSettingsHydrationStore } from "@/stores/setting"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from '@/components/ui/button'
-import { useInitialSetupStore } from '@/stores/initial-setup'
+import { getNimiShell } from '@nimiplatform/app-shell'
 import { useDesktopOnboardingStore } from '@/stores/desktop-onboarding'
 import useChatStore from "@/stores/chat"
 import useArticleStore from "@/stores/article"
@@ -1580,7 +1580,7 @@ ${previewLines.join('\n')}
       {showModelSetup && (
         <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 pb-1">
           <p className="text-xs text-muted-foreground">{t('initialSetup.model.chatHint')}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void useInitialSetupStore.getState().openStep('model')}>
+          <Button type="button" variant="outline" size="sm" onClick={() => getNimiShell()?.openModelDrawer('main')}>
             {t('initialSetup.model.chatAction')}
           </Button>
         </div>

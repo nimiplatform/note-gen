@@ -4,8 +4,6 @@ import { useEffect, useState, type Ref } from 'react'
 import { ArrowRight, BookOpen, ChevronRight, FolderOpen, MessagesSquare, PencilLine, RefreshCw } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-import { collectGroupedChatModels, findGroupedChatModel } from '@/app/core/main/chat/model-selection'
-import { isNoteGenProvider } from '@/app/model-config'
 import { Button } from '@/components/ui/button'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import type { InitialSetupStep } from '@/lib/initial-setup'
@@ -29,19 +27,10 @@ interface SetupWelcomeProps {
 export function SetupWelcome({ headingRef, onCapture, onLeave, onConfigure, captureLabel, leaveLabel }: SetupWelcomeProps) {
   const t = useTranslations('initialSetup')
   const syncText = useTranslations('settings.sync')
-  const modelText = useTranslations('settings.defaultModel')
   const wikiText = useTranslations('wiki')
   const workspace = useSettingStore(state => state.workspacePath)
   const names = useWorkspaceNamesStore(state => state.names)
-  const primaryModel = useSettingStore(state => state.primaryModel)
-  const configs = useSettingStore(state => state.aiModelList)
-  const activeModel = findGroupedChatModel(collectGroupedChatModels(configs), primaryModel)
-  let modelName = primaryModel ? modelText('modelUnavailable') : t('welcome.noModel')
-  if (activeModel) {
-    modelName = isNoteGenProvider(activeModel.configKey, activeModel.configTitle)
-      ? t('model.free')
-      : activeModel.model.model
-  }
+  const modelName = useSettingStore(state => state.aiModelList[0]?.model) || t('welcome.noModel')
   const sync = useSettingStore(state => state.primaryBackupMethod)
   const syncName = sync === 'local' || sync === 'cloudFolder' || sync === 'selfHosted'
     ? syncText(`${sync}.title`)

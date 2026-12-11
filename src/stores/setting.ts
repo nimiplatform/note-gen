@@ -170,37 +170,31 @@ interface SettingState {
   setAiModelList: (aiModelList: AiConfig[]) => void
 
   primaryModel: string
-  setPrimaryModel: (primaryModel: string) => void
 
   editorModel: string
-  setEditorModel: (editorModel: string) => Promise<void>
 
   placeholderModel: string
   setPlaceholderModel: (placeholderModel: string) => Promise<void>
 
   completionModel: string
-  setCompletionModel: (completionModel: string) => Promise<void>
 
   markDescModel: string
-  setMarkDescModel: (markDescModel: string) => Promise<void>
 
   commitModel: string
   setCommitModel: (commitModel: string) => Promise<void>
 
   embeddingModel: string
-  setEmbeddingModel: (embeddingModel: string) => Promise<void>
 
   rerankingModel: string
-  setRerankingModel: (rerankingModel: string) => Promise<void>
 
   imageMethodModel: string
-  setImageMethodModel: (imageMethodModel: string) => Promise<void>
 
   audioModel: string
-  setAudioModel: (audioModel: string) => Promise<void>
 
   sttModel: string
-  setSttModel: (sttModel: string) => Promise<void>
+
+  readAloudSpeed: number
+  setReadAloudSpeed: (speed: number) => void
 
   textToSpeechMode: SpeechMode
   setTextToSpeechMode: (mode: SpeechMode) => Promise<void>
@@ -471,7 +465,9 @@ let pendingSettingPersistState: SettingState | null = null
 const pendingSettingPersistKeys = new Set<string>()
 const pendingSettingSyncKeys = new Set<string>()
 let settingPersistQueue = Promise.resolve()
-const giteaSettingsViewKeys = new Set<string>([
+const shellFields = readNimiModelChoices(null)
+const transientSettingKeys = new Set([
+  ...Object.keys(shellFields),
   ...giteaLegacyConnectionKeys, 'giteaConnectionRevision', 'giteaRepositoryScope', 'giteaCustomSyncRepo',
 ])
 
@@ -493,7 +489,7 @@ function getChangedSettingKeys(current: SettingState, previous: SettingState): s
   return Object.keys(currentRecord).filter((key) => {
     // Primary selection is persisted only by its final-commit action. A stale
     // debounced settings snapshot must never overwrite a newer selection.
-    if (key === 'primaryBackupMethod' || giteaSettingsViewKeys.has(key) || typeof currentRecord[key] === 'function') {
+    if (key === 'primaryBackupMethod' || transientSettingKeys.has(key) || typeof currentRecord[key] === 'function') {
       return false
     }
 
@@ -621,7 +617,7 @@ const useSettingStore = create<SettingState>((set, get) => ({
       const current = get() as unknown as Record<string, unknown>
       const hydrated: Record<string, unknown> = {}
       for (const [key, value] of await store.entries()) {
-        if (key in current && !giteaSettingsViewKeys.has(key) && typeof current[key] !== 'function' && key !== 'version') hydrated[key] = value
+        if (key in current && !transientSettingKeys.has(key) && typeof current[key] !== 'function' && key !== 'version') hydrated[key] = value
       }
       const extension = await store.get<string>('agentSystemPromptExtension')
       if (typeof extension === 'string') hydrated.systemPrompt = extension
@@ -809,9 +805,6 @@ const useSettingStore = create<SettingState>((set, get) => ({
       set({ useImageRepo: savedUseImageRepo })
     }
 
-    const modelFields = await readNimiModelChoices()
-    set(modelFields)
-
     const currentTextToSpeechMode = await store.get('textToSpeechMode')
     set({ textToSpeechMode: normalizeSpeechMode(currentTextToSpeechMode) })
 
@@ -831,7 +824,7 @@ const useSettingStore = create<SettingState>((set, get) => ({
     hydratedSettings.systemPrompt = promptExtension
 
     await Promise.all(Object.entries(get()).map(async ([key, value]) => {
-      if (key === 'systemPrompt' || key in modelFields || giteaSettingsViewKeys.has(key)) return
+      if (key === 'systemPrompt' || transientSettingKeys.has(key)) return
       const res = await store.get(key)
 
       if (typeof value === 'function') return
@@ -862,7 +855,7 @@ const useSettingStore = create<SettingState>((set, get) => ({
           }
         } else if (key === 'customCss') {
           hydratedSettings[key] = typeof res === 'string' ? res : ''
-        } else if (key !== 'aiModelList') {
+        } else {
           hydratedSettings[key] = res
         }
       } else {
@@ -944,39 +937,14 @@ const useSettingStore = create<SettingState>((set, get) => ({
   currentAi: '',
   setCurrentAi: (currentAi) => set({ currentAi }),
 
-  aiModelList: [],
+  ...shellFields,
   setAiModelList: (aiModelList) => set({ aiModelList }),
-
-  primaryModel: '',
-  setPrimaryModel: (primaryModel) => set({ primaryModel }),
-
-  editorModel: '',
-  setEditorModel: async (editorModel) => {
-    set({ editorModel })
-    const store = await Store.load('store.json')
-    await store.set('editorModel', editorModel)
-    await store.save()
-  },
 
   placeholderModel: '',
   setPlaceholderModel: async (placeholderModel) => {
     const store = await Store.load('store.json');
     await store.set('placeholderModel', placeholderModel)
     set({ placeholderModel })
-  },
-
-  completionModel: '',
-  setCompletionModel: async (completionModel) => {
-    const store = await Store.load('store.json');
-    await store.set('completionModel', completionModel)
-    set({ completionModel })
-  },
-
-  markDescModel: '',
-  setMarkDescModel: async (markDescModel) => {
-    const store = await Store.load('store.json');
-    await store.set('markDescModel', markDescModel)
-    set({ markDescModel })
   },
 
   commitModel: '',
@@ -986,46 +954,8 @@ const useSettingStore = create<SettingState>((set, get) => ({
     set({ commitModel })
   },
 
-  embeddingModel: '',
-  setEmbeddingModel: async (embeddingModel) => {
-    const store = await Store.load('store.json');
-    await store.set('embeddingModel', embeddingModel)
-    set({ embeddingModel })
-    const {
-      reconcileMemoryEmbeddingModel,
-      reindexPendingMemories,
-    } = await import('@/db/memories')
-    await reconcileMemoryEmbeddingModel()
-    void reindexPendingMemories()
-  },
-
-  rerankingModel: '',
-  setRerankingModel: async (rerankingModel) => {
-    const store = await Store.load('store.json');
-    await store.set('rerankingModel', rerankingModel)
-    set({ rerankingModel })
-  },
-
-  imageMethodModel: '',
-  setImageMethodModel: async (imageMethodModel) => {
-    const store = await Store.load('store.json');
-    await store.set('imageMethodModel', imageMethodModel)
-    set({ imageMethodModel })
-  },
-
-  audioModel: '',
-  setAudioModel: async (audioModel) => {
-    const store = await Store.load('store.json');
-    await store.set('audioModel', audioModel)
-    set({ audioModel })
-  },
-
-  sttModel: '',
-  setSttModel: async (sttModel) => {
-    const store = await Store.load('store.json');
-    await store.set('sttModel', sttModel)
-    set({ sttModel })
-  },
+  readAloudSpeed: 1,
+  setReadAloudSpeed: (readAloudSpeed) => set({ readAloudSpeed }),
 
   textToSpeechMode: 'auto',
   setTextToSpeechMode: async (mode) => {
