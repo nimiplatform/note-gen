@@ -341,9 +341,10 @@ export async function fetchAudioTranscription(audioBlob: Blob): Promise<string> 
   const wav = audioBlob.type === 'audio/wav' ? audioBlob : await convertToWav(audioBlob)
   if (wav.type !== 'audio/wav') throw new Error('The recording could not be converted to WAV.')
   scope.signal.throwIfAborted()
-  const { artifactId } = await scope.client.ai.artifacts.upload({
+  const { artifactId } = await scope.client.ai.artifacts.uploadStream({
     mimeType: 'audio/wav',
-    bytes: new Uint8Array(await wav.arrayBuffer()),
+    body: new Uint8Array(await wav.arrayBuffer()),
+    signal: scope.signal,
   })
   scope.signal.throwIfAborted()
   const submitted = await scope.client.ai.scenarioJobs.submit({

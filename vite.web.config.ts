@@ -175,6 +175,7 @@ function noteGenWebPlugin(nimiPlugin: Plugin, serve: boolean): Plugin {
         'config',
         'public',
         'package.json',
+        'nimi.app.yaml',
         'tsconfig.json',
         'next.config.ts',
         'postcss.config.mjs',

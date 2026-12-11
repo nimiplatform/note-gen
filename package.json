@@ -47,9 +47,9 @@
     "@json-render/core": "0.21.3",
     "@json-render/react": "0.21.3",
     "@mozilla/readability": "^0.6.0",
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/kit": "^0.24.0-rc.32",
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2",
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
     "@notegen/plugin-api": "0.1.14",
     "@sereneinserenade/tiptap-search-and-replace": "^0.1.1",
     "@shadcn/react": "^0.2.1",
@@ -160,7 +160,7 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/vite": "^4.3.5",
@@ -171,7 +171,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^6.2.1",
-    "electron": "^45.4.1",
+    "electron": "45.7.0",
     "esbuild": "0.28.2",
     "eslint": "^8",
     "eslint-config-next": "15.0.3",
@@ -183,9 +183,9 @@
     "vite": "^8.3.8"
   },
   "license": "GPL-3.0-only",
-  "packageManager": "pnpm@10.34.7",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=24.22.3 <25.0.0"
+    "node": ">=24.24.0 <25.0.0"
   },
   "type": "module",
   "main": "dist-electron/main.js",

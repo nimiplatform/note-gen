@@ -104,7 +104,6 @@ metadata:
             showcase_id: models
       zh:
         tagline: 先记录，再整理。
-        introduction_file: NIMI_APP.zh.md
         highlights:
           - id: markdown-workspace
             title: 笔记工作区
