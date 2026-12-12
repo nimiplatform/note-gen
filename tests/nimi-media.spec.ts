@@ -111,6 +111,16 @@ test('the SDK job observer returns local OCR lines for the requested image only'
   }))
   const picture = new Blob(['note'], { type: 'image/png' })
   assert.equal(await recognizeImageBlob(picture), 'Lunch meeting\nWednesday')
+  const { recognizeImageWithFallback } = await import('../src/lib/image-recognition')
+  const stages: string[] = []
+  const scan = await recognizeImageWithFallback({
+    base64: 'data:image/png;base64,bm90ZQ==',
+    localTextOnly: true,
+    shouldGenerateDescription: true,
+    onProgress: stage => stages.push(stage),
+  })
+  assert.deepEqual(stages, ['ocr'])
+  assert.deepEqual(scan, { method: 'ocr', content: 'Lunch meeting\nWednesday', desc: 'Lunch meeting\nWednesday' })
   documentOcr.imageArtifactId = 'another-note'
   await assert.rejects(recognizeImageBlob(picture), /different image/)
 })

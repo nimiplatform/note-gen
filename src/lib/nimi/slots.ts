@@ -35,3 +35,11 @@ export function describeEffectiveSelection(
   }
   return ''
 }
+
+export function supportsNoteImage(selection: NimiAIConfigEffectiveSelection) {
+  const resource = selection.resource
+  if (resource?.oneofKind === 'local') return resource.local.configuredFeatures.includes('input.image')
+  if (resource?.oneofKind === 'cloud') return resource.cloud.target.supportedFeatures.includes('input.image')
+  if (resource?.oneofKind === 'external') return resource.external.target.supportedFeatures.includes('input.image')
+  return false
+}

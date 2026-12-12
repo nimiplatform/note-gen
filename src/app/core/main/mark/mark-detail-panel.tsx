@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { PhotoView } from 'react-photo-view'
 import { useTranslations } from 'next-intl'
-import { BaseDirectory, readFile } from '@tauri-apps/plugin-fs'
+import { readRecordMedia, recordImageDataUrl } from '@/lib/nimi/record-media'
 import { appDataDir } from '@tauri-apps/api/path'
 import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { PluginEmbeddedViews } from '@/components/plugins/plugin-embedded-views'
@@ -102,34 +102,6 @@ function getRecordWebSource(address: string | null | undefined) {
     return new URL(url)
   } catch {
     return null
-  }
-}
-
-function bytesToBase64(bytes: Uint8Array) {
-  let binary = ''
-  const chunkSize = 0x8000
-
-  for (let index = 0; index < bytes.length; index += chunkSize) {
-    const chunk = bytes.subarray(index, index + chunkSize)
-    binary += String.fromCharCode(...chunk)
-  }
-
-  return btoa(binary)
-}
-
-function getImageMimeType(url: string) {
-  const extension = url.split('.').pop()?.toLowerCase()
-
-  switch (extension) {
-  case 'jpg':
-  case 'jpeg':
-    return 'image/jpeg'
-  case 'webp':
-    return 'image/webp'
-  case 'gif':
-    return 'image/gif'
-  default:
-    return 'image/png'
   }
 }
 
@@ -666,9 +638,10 @@ function RecordDetailBody({
     setRecognitionStage(null)
     try {
       const file = getMarkLocalAssetPath(mark)
-      const bytes = file ? await readFile(file, { baseDir: BaseDirectory.AppData }) : null
+      const bytes = file ? await readRecordMedia(file) : null
       const result = await recognizeImageWithFallback({
-        base64: bytes ? `data:${getImageMimeType(mark.url)};base64,${bytesToBase64(bytes)}` : mark.url,
+        base64: bytes ? recordImageDataUrl(mark.url, bytes) : mark.url,
+        localTextOnly: mark.type === 'scan',
         shouldGenerateDescription: Boolean(primaryModel),
         onProgress: setRecognitionStage,
       })

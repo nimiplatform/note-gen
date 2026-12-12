@@ -1,13 +1,12 @@
-import { BaseDirectory, exists, mkdir, readFile, remove, writeFile } from '@tauri-apps/plugin-fs'
+import { createRecordMedia, readRecordMedia, removeRecordMedia } from '@/lib/nimi/record-media'
 import { fetch as httpFetch } from '@tauri-apps/plugin-http'
 import { getMarkLocalAssetPath, type Mark } from '@/db/marks'
-import { getRecordImageThumbnailPath } from '@/lib/record-image-thumbnail'
+import { getRecordImageThumbnailPath, RECORD_PREVIEW_SIZE, removeRecordThumbnails } from '@/lib/record-image-thumbnail'
 import { RECORD_INLINE_IMAGE_EXTENSIONS } from '@/lib/record-inline-images'
 import { isHttpUrl } from '@/lib/utils'
 import { isImageRecord } from './image-record-status'
 import { commitRecordImageAsset, readRecordAfterPendingWrites } from './use-record-detail-save'
 
-const appData = { baseDir: BaseDirectory.AppData }
 const EDITED_IMAGE_PREFIX = 'edited-'
 
 export function getRecordImageSrc(mark: Pick<Mark, 'type' | 'url'>): string | null {
@@ -55,19 +54,17 @@ export async function loadRecordImage(mark: Mark): Promise<{ bytes: Uint8Array; 
 
   const path = getMarkLocalAssetPath({ type: mark.type, url })
   if (!path) throw new Error('Record image path is unavailable')
-  const bytes = await readFile(path, appData)
+  const bytes = await readRecordMedia(path)
   if (!bytes.byteLength) throw new Error('Record image is empty')
   return { bytes, mimeType: getImageMimeType(path) }
 }
 
-async function removeUncommittedImage(path: string, thumbnail: string | null) {
-  for (const asset of [path, thumbnail?.replace(/^\//, '')]) {
-    if (!asset) continue
-    try {
-      if (await exists(asset, appData)) await remove(asset, appData)
-    } catch (error) {
-      console.error('Could not remove an uncommitted record image asset:', asset, error)
-    }
+async function removeUncommittedImage(path: string) {
+  try {
+    await removeRecordMedia(path)
+    await removeRecordThumbnails(path)
+  } catch (error) {
+    console.error('Could not remove an uncommitted record image:', error)
   }
 }
 
@@ -78,16 +75,8 @@ export async function saveEditedRecordImage(original: Mark, bytes: Uint8Array): 
   const directory = original.type === 'scan' ? 'screenshot' : 'image'
   const filename = `${EDITED_IMAGE_PREFIX}${crypto.randomUUID()}.png`
   const path = `${directory}/${filename}`
-  let thumbnail: string | null = null
-
-  try {
-    await mkdir(directory, { ...appData, recursive: true })
-    await writeFile(path, bytes, appData)
-    thumbnail = await getRecordImageThumbnailPath(path, 96)
-  } catch (error) {
-    await removeUncommittedImage(path, thumbnail)
-    throw error
-  }
+  await createRecordMedia(path, bytes)
+  await getRecordImageThumbnailPath(path, RECORD_PREVIEW_SIZE)
 
   let saved: Mark | null
   try {
@@ -101,6 +90,6 @@ export async function saveEditedRecordImage(original: Mark, bytes: Uint8Array): 
     throw error
   }
 
-  if (!saved) await removeUncommittedImage(path, thumbnail)
+  if (!saved) await removeUncommittedImage(path)
   return saved
 }

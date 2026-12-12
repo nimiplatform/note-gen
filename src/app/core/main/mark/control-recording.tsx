@@ -8,22 +8,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useTranslations } from 'next-intl'
 import { toast } from '@/hooks/use-toast'
 import { transcribeRecording } from '@/lib/audio'
-import { open } from '@tauri-apps/plugin-dialog'
-import { readFile, writeFile, BaseDirectory, exists, mkdir } from '@tauri-apps/plugin-fs'
+import { createRecordMedia } from '@/lib/nimi/record-media'
 import { useRef } from 'react'
-import { isMobileDevice } from '@/lib/check'
 import { convertToWav } from '@/lib/audio-converter'
 import { useEffect } from 'react'
 import emitter from '@/lib/emitter'
-import { getTranscriptionFallbackMessage } from '@/lib/speech/transcription-fallback.ts'
 import { useRecordCompletion } from './use-record-completion'
 import { getDefaultRecordSaveTagId } from '@/lib/record-save-target'
 
 export function ControlRecording() {
   const t = useTranslations();
-  const { sttModel } = useSettingStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const isMobile = isMobileDevice();
   const lastClickTime = useRef<number>(0);
   const clickTimer = useRef<NodeJS.Timeout | null>(null);
   const completeRecord = useRecordCompletion();
@@ -115,7 +110,7 @@ export function ControlRecording() {
   
   // 保存音频文件到本地
   const saveAudioFile = async (audioBlob: Blob): Promise<string> => {
-    const timestamp = Date.now()
+    const id = crypto.randomUUID()
     // 根据 MIME 类型确定文件扩展名
     const extension = audioBlob.type.includes('wav') ? 'wav' :
                       audioBlob.type.includes('mpeg') || audioBlob.type.includes('mp3') ? 'mp3' :
@@ -124,23 +119,9 @@ export function ControlRecording() {
                       audioBlob.type.includes('ogg') ? 'ogg' :
                       audioBlob.type.includes('flac') ? 'flac' :
                       audioBlob.type.includes('aac') ? 'aac' : 'webm'
-    const filename = `recording_${timestamp}.${extension}`
-    const audioDir = 'recordings'
-    
-    // 确保目录存在
-    const dirExists = await exists(audioDir, { baseDir: BaseDirectory.AppData })
-    if (!dirExists) {
-      await mkdir(audioDir, { baseDir: BaseDirectory.AppData, recursive: true })
-    }
-    
-    // 将 Blob 转换为 ArrayBuffer
-    const arrayBuffer = await audioBlob.arrayBuffer()
-    const uint8Array = new Uint8Array(arrayBuffer)
-    
-    // 保存文件
-    const filePath = `${audioDir}/${filename}`
-    await writeFile(filePath, uint8Array, { baseDir: BaseDirectory.AppData })
-    
+    const filename = `recording_${id}.${extension}`
+    const filePath = 'recordings/' + filename
+    await createRecordMedia(filePath, new Uint8Array(await audioBlob.arrayBuffer()))
     return filePath
   }
   
@@ -150,7 +131,6 @@ export function ControlRecording() {
     queueId: string,
     tagId: number,
   ) => {
-    let audioPath = ''
     try {
       // 先验证 Blob 是否有效
       if (!audioBlob || audioBlob.size === 0) {
@@ -158,27 +138,23 @@ export function ControlRecording() {
       }
       
       // 保存音频文件
-      audioPath = await saveAudioFile(audioBlob)
+      const audioPath = await saveAudioFile(audioBlob)
       
-      // 调用STT API识别
+      const { sttModel } = useSettingStore.getState()
       let transcription = ''
-      try {
-        transcription = await transcribeRecording(audioBlob)
-      } catch (error) {
-        console.error('STT识别出错:', error)
+      if (sttModel) {
+        try {
+          transcription = await transcribeRecording(audioBlob)
+        } catch {
+          toast({ title: t('recording.transcriptionError'), description: t('recording.pendingTranscription') })
+        }
       }
-      
-      // 无论是否识别成功，都保存记录
-      const noContent = !transcription || !transcription.trim()
-      const fallbackMessage = getTranscriptionFallbackMessage(sttModel)
-      const displayContent = noContent ? (fallbackMessage || t('recording.noContentDetected')) : transcription
-      
       const result = await insertMark({
         tagId,
         type: 'recording',
-        desc: displayContent.substring(0, 100),
-        content: displayContent,
-        url: audioPath  // 保存音频文件路径
+        desc: transcription.trim().slice(0, 100) || t(sttModel ? 'recording.pendingTranscription' : 'recording.pendingModelConfiguration'),
+        content: transcription,
+        url: audioPath,
       })
       const markId = Number(result.lastInsertId || 0) || null
       
@@ -203,75 +179,9 @@ export function ControlRecording() {
         description: error instanceof Error ? error.message : t('recording.transcriptionError'),
         variant: 'destructive'
       })
-    } finally {
     }
   }
   
-  // 选择音频文件并识别
-  const handleFileSelect = async () => {
-    try {
-      // 移动端使用 HTML5 file input
-      if (isMobile) {
-        fileInputRef.current?.click()
-        return
-      }
-
-      // PC端使用 Tauri dialog
-      const selected = await open({
-        multiple: false,
-        filters: [{
-          name: 'Audio',
-          extensions: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac', 'wma', 'webm']
-        }]
-      })
-
-      if (!selected) return
-
-      // 读取文件
-      const filePath = selected as string
-      const fileData = await readFile(filePath)
-      
-      // 根据文件扩展名确定 MIME 类型
-      const extension = filePath.split('.').pop()?.toLowerCase()
-      const mimeType = extension === 'wav' ? 'audio/wav' :
-                      extension === 'mp3' ? 'audio/mpeg' :
-                      extension === 'm4a' ? 'audio/mp4' :
-                      extension === 'mp4' ? 'audio/mp4' :
-                      extension === 'ogg' ? 'audio/ogg' :
-                      extension === 'webm' ? 'audio/webm' :
-                      'audio/mpeg'
-      
-      // 将 Uint8Array 转换为 ArrayBuffer
-      const buffer = fileData.buffer.slice(fileData.byteOffset, fileData.byteOffset + fileData.byteLength) as ArrayBuffer
-      const audioBlob = new Blob([buffer], { type: mimeType })
-
-      // 创建队列ID
-      const queueId = `recording-${Date.now()}`
-      const tagId = await getDefaultRecordSaveTagId()
-      
-      // 添加到队列中显示识别中的状态
-      addQueue({
-        queueId,
-        tagId,
-        type: 'recording',
-        progress: t('recording.processing'),
-        startTime: Date.now()
-      })
-      
-      // 后台异步识别
-      processTranscription(audioBlob, queueId, tagId)
-      
-    } catch (error) {
-      console.error('文件选择失败:', error)
-      toast({
-        title: t('recording.error'),
-        description: error instanceof Error ? error.message : '文件选择失败',
-        variant: 'destructive'
-      })
-    }
-  }
-  
-  // 处理移动端文件选择
   const handleFileInputChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
@@ -318,7 +228,7 @@ export function ControlRecording() {
         clickTimer.current = null
       }
       lastClickTime.current = 0 // 重置，避免三连击
-      void handleFileSelect()
+      fileInputRef.current?.click()
     } else {
       // 单击：延迟执行，等待可能的第二次点击
       lastClickTime.current = now
@@ -350,17 +260,13 @@ export function ControlRecording() {
 
   return (
     <>
-      {/* 移动端文件选择 */}
-      {isMobile && (
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.wma,.webm"
-          onChange={handleFileInputChange}
-          className="hidden"
-        />
-      )}
-      
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.wma,.webm"
+        onChange={handleFileInputChange}
+        className="hidden"
+      />
       <Tooltip>
         <TooltipTrigger asChild>
         <Button 

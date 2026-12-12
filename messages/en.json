@@ -3099,7 +3099,7 @@
       "desc": "Store pictures as they are or recognize their contents when you add them to a note.",
       "enable": {
         "title": "Enable Image Recognition",
-        "desc": "When enabled, images will be automatically recognized during screenshot and image recording. When disabled, image recognition will be skipped."
+        "desc": "Imported screenshots use local text recognition only. For other pictures, the chat model can receive the image or its extracted text. Turn this off to skip recognition."
       },
       "ocr": {
         "title": "Local text recognition",
@@ -3968,6 +3968,9 @@
       },
       "imageUploadFallback": "Image saved locally",
       "imageUploadFallbackDescription": "Image hosting upload failed, so the local image was kept.",
+      "importScreenshot": "Import screenshot file",
+      "noLocalText": "No text was extracted. Check the screenshot and your local OCR model.",
+      "recognitionUnavailable": "Could not read the image. Try again in the record details.",
       "screenshotRecordTitle": "Screenshot Record",
       "screenshotCapturing": "Capturing available windows...",
       "screenshotCaptureFailed": "Unable to capture the screen",

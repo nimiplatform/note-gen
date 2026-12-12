@@ -3559,7 +3559,7 @@
       "desc": "添加图片时，可以只保留原图，也可以识别其中的内容。",
       "enable": {
         "title": "启用图像识别",
-        "desc": "开启后，在截图记录和插图记录时会自动进行图片识别。关闭后将跳过图片识别步骤。"
+        "desc": "导入的截图只在本机提取文字。为普通图片生成描述时，所选对话模型会收到图片或识别出的文字。关闭后仅保存图片。"
       },
       "ocr": {
         "title": "本机文字识别",
@@ -3968,6 +3968,9 @@
       },
       "imageUploadFallback": "图片已保存到本地",
       "imageUploadFallbackDescription": "图床上传失败，已继续使用本地图片。",
+      "importScreenshot": "导入截图文件",
+      "noLocalText": "未提取到文字。请检查截图内容和本机文字识别模型。",
+      "recognitionUnavailable": "未能识别图片内容，可在记录详情中重试。",
       "screenshotRecordTitle": "截图记录",
       "screenshotCapturing": "正在获取可截图的窗口...",
       "screenshotCaptureFailed": "无法获取屏幕截图",

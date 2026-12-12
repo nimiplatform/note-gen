@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { noteWorkspace } from '../src-electron/workspace'
+import type { NimiAppSession } from '@nimiplatform/app-shell'
+import type { NimiLocalAppIntegrationClient } from '@nimiplatform/sdk/app'
+import { bindNoteGenSession } from '../src/lib/nimi/session'
+import { getCachedRecordImageThumbnailPath, removeRecordThumbnails, RECORD_PREVIEW_SIZE } from '../src/lib/record-image-thumbnail'
+import { createRecordMedia, readRecordMedia, recordMediaExists, removeRecordMedia, recordImagePreview } from '../src/lib/nimi/record-media'
 import { noteDatabaseCommands } from '../src-electron/notes-database'
 import { createToolPages } from '../src/lib/agent/tool-pages'
 import type { AgentTool } from '../src/lib/agent/types'
@@ -120,4 +125,77 @@ test('externalizeInlineScripts moves executable inline scripts to same-origin as
   assert.match(html, /<script type="application\/ld\+json">\{"@type":"Thing"\}<\/script>/)
 })
 
+test('record images, thumbnails and audio survive reopening and remain private to the desktop profile', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'notegen-media-'))
+  const controller = new AbortController()
+  let workspace = noteWorkspace(root)
+  const release = bindNoteGenSession({
+    getSnapshot: () => ({ runtime: { status: 'connected', scope: { signal: controller.signal } } }),
+    subscribe: () => () => {},
+  } as unknown as NimiAppSession)
+  t.after(async () => {
+    controller.abort()
+    release()
+    Reflect.deleteProperty(globalThis, '__NIMI_ELECTRON_TEST__')
+    await rm(root, { force: true, recursive: true })
+  })
+  const thumbnails = new Set<string>()
+  Reflect.set(globalThis, '__NIMI_ELECTRON_TEST__', {
+    invoke: async (command: string, payload: unknown) => {
+      if (command === 'notegen.media.exists') {
+        const { path } = payload as { path: string }
+        if (path.startsWith('thumbnail/records/')) thumbnails.add(path)
+      }
+      const handle = workspace.commands[command]
+      return structuredClone(await handle({ payload: structuredClone(payload) } as Parameters<typeof handle>[0]))
+    },
+  })
 
+  const paths = ['image/photo.png', 'screenshot/课表.jpg', 'thumbnail/records/photo-96.webp', 'recordings/note.wav']
+  const bytes = Uint8Array.of(137, 80, 78, 71, 0, 255)
+  for (const file of paths) await createRecordMedia(file, bytes)
+  workspace = noteWorkspace(root)
+  for (const file of paths) {
+    assert.equal(await recordMediaExists(file), true)
+    await assert.rejects(createRecordMedia(file, Uint8Array.of(42)), /EEXIST/)
+    assert.deepEqual(await readRecordMedia(file), bytes)
+  }
+  const preview = await recordImagePreview('image/photo.png')
+  assert.equal(await recordImagePreview('image/photo.png'), preview)
+  assert.equal((await fetch(preview)).headers.get('content-type'), 'image/png')
+  thumbnails.clear()
+  assert.equal(await getCachedRecordImageThumbnailPath('image/photo.png', RECORD_PREVIEW_SIZE), null)
+  for (const thumbnail of thumbnails) await createRecordMedia(thumbnail, bytes)
+  assert.ok(await getCachedRecordImageThumbnailPath('image/photo.png', RECORD_PREVIEW_SIZE))
+  await removeRecordMedia('image/photo.png')
+  await removeRecordThumbnails('image/photo.png')
+  for (const thumbnail of thumbnails) assert.equal(await recordMediaExists(thumbnail), false)
+  assert.equal(await recordMediaExists('image/photo.png'), false)
+  await assert.rejects(fetch(preview))
+
+  for (const file of ['../photo.png', 'image/../photo.png', 'image/settings.json', 'article/photo.png', 'note.db']) {
+    await assert.rejects(readRecordMedia(file), /Invalid NoteGen record attachment/)
+  }
+  await mkdir(path.join(root, 'links'))
+  const isolated = noteWorkspace(path.join(root, 'links'))
+  await symlink(path.join(root, 'screenshot'), path.join(root, 'links', 'image'), 'junction')
+  await assert.rejects(async () => {
+    const read = isolated.commands['notegen.media.read']
+    await read({ payload: { path: 'image/课表.jpg' } } as Parameters<typeof read>[0])
+  }, /NOTE_LINK_UNSUPPORTED/)
+
+  const registration = Promise.withResolvers<string[]>()
+  const stop = workspace.provide({
+    registerProvider: async ({ operations }: { operations: { name: string }[] }) => {
+      registration.resolve(operations.map(item => item.name))
+      return { targetRef: 'notes' }
+    },
+    unregisterProvider: async () => ({}),
+  } as unknown as NimiLocalAppIntegrationClient)
+  assert.deepEqual(await registration.promise, ['note.list', 'note.read', 'note.write', 'note.create', 'note.rename', 'note.mkdir', 'note.exists'])
+  stop()
+  const second = await recordImagePreview('screenshot/课表.jpg')
+  controller.abort()
+  await assert.rejects(fetch(second))
+  await assert.rejects(async () => readRecordMedia('recordings/note.wav'), { name: 'AbortError' })
+})

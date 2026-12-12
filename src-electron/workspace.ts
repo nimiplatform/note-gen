@@ -95,6 +95,40 @@ export function noteWorkspace(profile: string) {
   }
   const commands:Record<string,NimiElectronCommandHandler> = {}
   for(const operation of operations) commands[operation.name]=({payload})=>run(operation.name,payload)
+  // Record attachments live beside note.db. Only Markdown operations enter the Web integration.
+  async function recordMediaPath(value: unknown) {
+    if (typeof value !== 'string' || !/^(?:(?:image|screenshot)\/[^/]+\.(?:png|jpe?g|gif|webp|bmp|ico|svg)|thumbnail\/records\/[^/]+\.(?:png|webp)|recordings\/[^/]+\.(?:wav|mp3|mp4|m4a|webm|ogg|flac|aac|wma))$/i.test(value)) {
+      throw new Error('Invalid NoteGen record attachment.')
+    }
+    return resolveFile(value, profile)
+  }
+  commands['notegen.media.read'] = async ({ payload }) => {
+    const file = await recordMediaPath(payload.path)
+    return new Uint8Array(await readFile(file))
+  }
+  commands['notegen.media.exists'] = async ({ payload }) => {
+    const file = await recordMediaPath(payload.path)
+    try { return (await lstat(file)).isFile() }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+      throw error
+    }
+  }
+  commands['notegen.media.create'] = async ({ payload }) => {
+    const file = await recordMediaPath(payload.path)
+    if (!(payload.bytes instanceof Uint8Array) || !payload.bytes.byteLength) throw new Error('Empty record attachment.')
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, payload.bytes, { flag: 'wx', mode: 0o600 })
+    return { saved: true }
+  }
+  commands['notegen.media.remove'] = async ({ payload }) => {
+    const file = await recordMediaPath(payload.path)
+    try { await unlink(file) }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    return { removed: true }
+  }
   commands['note.select-workspace'] = async () => {
     const { dialog } = await import('electron')
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] })

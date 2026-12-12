@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { supportsNoteImage } from './slots.ts'
 import { readNimiModelChoices } from './model-choices.ts'
 
 test('speech and search availability do not gate writing and chat', () => {
@@ -23,4 +24,16 @@ test('a changed slot replaces the old choice and a disconnected session clears i
   slot.posture = 'external-configuration-blocked'
   assert.equal(readNimiModelChoices(shell).sttModel, '')
   assert.deepEqual(readNimiModelChoices(null).aiModelList, [])
+})
+
+test('only a chat selection with image input can receive a picture', () => {
+  assert.equal(supportsNoteImage({}), false)
+  assert.equal(supportsNoteImage({ resource: { oneofKind: 'local', local: { configuredFeatures: ['input.image'] } } }), true)
+  for (const kind of ['cloud', 'external']) {
+    const target = { supportedFeatures: ['input.text'] }
+    const selection = { resource: { oneofKind: kind, [kind]: { target } } }
+    assert.equal(supportsNoteImage(selection), false)
+    target.supportedFeatures.push('input.image')
+    assert.equal(supportsNoteImage(selection), true)
+  }
 })

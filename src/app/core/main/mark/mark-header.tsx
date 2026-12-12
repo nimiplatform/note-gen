@@ -1,6 +1,7 @@
 "use client"
 import { useTranslations } from 'next-intl'
 import * as React from "react"
+import { isTauri } from '@tauri-apps/api/core'
 import { ControlScan } from "./control-scan"
 import { ControlText } from "./control-text"
 import { ControlImage } from "./control-image"
@@ -158,7 +159,7 @@ function SortableToolbarItem({ id }: SortableToolbarItemProps) {
       case 'recording':
         return <ControlRecording />
       case 'scan':
-        return <ControlScan />
+        return isTauri() ? <ControlScan /> : <ControlImage kind="scan" />
       case 'image':
         return <ControlImage />
       case 'link':

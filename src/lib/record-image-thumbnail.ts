@@ -1,7 +1,8 @@
-import { BaseDirectory, exists, mkdir, readFile, writeFile } from '@tauri-apps/plugin-fs'
+import { createRecordMedia, readRecordMedia, recordMediaExists, recordImageType, removeRecordMedia } from './nimi/record-media'
 
 const THUMBNAIL_DIR = 'thumbnail/records'
 const DEFAULT_THUMBNAIL_MAX_SIZE = 360
+export const RECORD_PREVIEW_SIZE = 96
 const THUMBNAIL_QUALITY = 0.78
 const RESOLVED_IMAGE_SRC_RE = /^(?:https?:|data:|blob:|asset:|tauri:|file:)/i
 const RECORD_IMAGE_PATH_RE = /^(?:image|screenshot)\//
@@ -28,24 +29,6 @@ function normalizeRecordImagePath(src: string) {
   return path
 }
 
-function getMimeType(path: string) {
-  const extension = path.split('.').pop()?.toLowerCase()
-
-  switch (extension) {
-    case 'jpg':
-    case 'jpeg':
-      return 'image/jpeg'
-    case 'png':
-      return 'image/png'
-    case 'gif':
-      return 'image/gif'
-    case 'webp':
-      return 'image/webp'
-    default:
-      return 'application/octet-stream'
-  }
-}
-
 function hashPath(path: string) {
   let hash = 2166136261
 
@@ -70,24 +53,16 @@ function getThumbnailPath(path: string, maxSize: number, extension: 'webp' | 'pn
 
 async function findExistingThumbnailPath(imagePath: string, maxSize: number) {
   const webpPath = getThumbnailPath(imagePath, maxSize, 'webp')
-  if (await exists(webpPath, { baseDir: BaseDirectory.AppData })) {
+  if (await recordMediaExists(webpPath)) {
     return `/${webpPath}`
   }
 
   const pngPath = getThumbnailPath(imagePath, maxSize, 'png')
-  if (await exists(pngPath, { baseDir: BaseDirectory.AppData })) {
+  if (await recordMediaExists(pngPath)) {
     return `/${pngPath}`
   }
 
   return null
-}
-
-async function ensureThumbnailDir() {
-  if (await exists(THUMBNAIL_DIR, { baseDir: BaseDirectory.AppData })) {
-    return
-  }
-
-  await mkdir(THUMBNAIL_DIR, { baseDir: BaseDirectory.AppData, recursive: true })
 }
 
 async function loadImage(blob: Blob) {
@@ -164,10 +139,8 @@ async function generateRecordImageThumbnail(imagePath: string, maxSize: number) 
     return existingThumbnailPath
   }
 
-  await ensureThumbnailDir()
-
-  const bytes = await readFile(imagePath, { baseDir: BaseDirectory.AppData })
-  const blob = new Blob([bytes], { type: getMimeType(imagePath) })
+  const bytes = await readRecordMedia(imagePath)
+  const blob = new Blob([bytes], { type: recordImageType(imagePath) })
   const { image, objectUrl } = await loadImage(blob)
 
   try {
@@ -178,7 +151,7 @@ async function generateRecordImageThumbnail(imagePath: string, maxSize: number) 
 
     const thumbnailPath = getThumbnailPath(imagePath, maxSize, thumbnail.extension)
     const arrayBuffer = await thumbnail.blob.arrayBuffer()
-    await writeFile(thumbnailPath, new Uint8Array(arrayBuffer), { baseDir: BaseDirectory.AppData })
+    await createRecordMedia(thumbnailPath, new Uint8Array(arrayBuffer))
 
     return `/${thumbnailPath}`
   } finally {
@@ -223,4 +196,15 @@ export async function getRecordImageThumbnailPath(src: string, maxSize = DEFAULT
   }
 
   return thumbnailPath
+}
+
+export async function removeRecordThumbnails(imagePath: string) {
+  for (const size of [RECORD_PREVIEW_SIZE, DEFAULT_THUMBNAIL_MAX_SIZE]) {
+    const key = imagePath + ':' + size
+    await thumbnailPromises.get(key)
+    thumbnailPromises.delete(key)
+    for (const format of ['webp', 'png'] as const) {
+      await removeRecordMedia(getThumbnailPath(imagePath, size, format))
+    }
+  }
 }

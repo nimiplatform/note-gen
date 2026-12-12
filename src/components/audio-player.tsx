@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BaseDirectory, readFile } from '@tauri-apps/plugin-fs'
+import { readRecordMedia } from '@/lib/nimi/record-media'
 import { ChevronDown, Pause, Play, RotateCcw, RotateCw } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -114,7 +114,7 @@ function AudioPlayback({ audioPath, variant = 'inline', className }: AudioPlayer
 
     async function loadFile() {
       try {
-        const bytes = await readFile(path, { baseDir: BaseDirectory.AppData })
+        const bytes = await readRecordMedia(path)
         if (cancelled) return
         if (!bytes.byteLength) {
           setStatus('error')

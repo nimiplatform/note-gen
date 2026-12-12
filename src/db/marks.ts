@@ -2,6 +2,7 @@ import emitter from '@/lib/emitter'
 import { getDb, executeRecordTransaction, type RecordStatement } from "./index"
 import { normalizeTagName } from './tags'
 import { BaseDirectory, exists, remove } from "@tauri-apps/plugin-fs"
+import { isRecordMediaPath, removeRecordMedia } from '@/lib/nimi/record-media'
 import { insertActivityEvent } from './activity'
 import { truncateActivityText } from '@/lib/activity/events'
 import { enqueueAutoDataSync } from '@/lib/sync/auto-data-sync-queue'
@@ -10,7 +11,7 @@ import {
   getMarkLocalAssetPaths,
   queueRecordAssetRemoteDeletions,
 } from '@/lib/sync/record-assets'
-import { getRecordImageThumbnailPath } from '@/lib/record-image-thumbnail'
+import { getRecordImageThumbnailPath, RECORD_PREVIEW_SIZE, removeRecordThumbnails } from '@/lib/record-image-thumbnail'
 import { getRecordInlineImagePath, getRecordInlineImagePaths, RECORD_INLINE_IMAGE_DIRECTORY } from '@/lib/record-inline-images'
 import { recordTagIds } from '@/lib/record-tags'
 
@@ -123,6 +124,11 @@ export async function updateRecordTags(id: number, tagIds: number[], expectedTag
 }
 
 async function deleteMarkLocalAsset(assetPath: string) {
+  if (isRecordMediaPath(assetPath)) {
+    await removeRecordMedia(assetPath)
+    if (/^(?:image|screenshot)\//.test(assetPath)) await removeRecordThumbnails(assetPath)
+    return
+  }
   const fileExists = await exists(assetPath, { baseDir: BaseDirectory.AppData })
   if (!fileExists) {
     return
@@ -284,7 +290,7 @@ export async function insertMark(mark: Partial<Mark>, beforeWrite?: () => Promis
     ? getMarkLocalAssetPath({ type: mark.type, url: mark.url })
     : null
   if (localImagePath) {
-    await getRecordImageThumbnailPath(localImagePath, 96)
+    await getRecordImageThumbnailPath(localImagePath, RECORD_PREVIEW_SIZE)
   }
 
   const preview = truncateActivityText(mark.desc || mark.content || mark.url || '', 140)

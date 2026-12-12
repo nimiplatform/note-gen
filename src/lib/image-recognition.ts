@@ -14,6 +14,7 @@ interface RecognizeImageOptions {
   base64?: string | null
   prompt?: string
   maxTokens?: number
+  localTextOnly?: boolean
   shouldGenerateDescription?: boolean
   onProgress?: (stage: ImageRecognitionStage) => void
 }
@@ -46,9 +47,9 @@ async function recognizeWithOcr(
   if (!content.trim()) return { content: '', desc: '', method: 'none' }
   let desc = content
 
-  if (shouldGenerateDescription && content.trim()) {
+  if (shouldGenerateDescription) {
     onProgress?.('description')
-    desc = await fetchAiDesc(content).then((res) => res || content) || content
+    desc = await fetchAiDesc(content) || content
   }
 
   return {
@@ -62,9 +63,12 @@ export async function recognizeImageWithFallback({
   base64,
   prompt,
   maxTokens,
+  localTextOnly = false,
   shouldGenerateDescription = false,
   onProgress,
 }: RecognizeImageOptions): Promise<ImageRecognitionResult> {
+  if (localTextOnly) return recognizeWithOcr(base64, false, onProgress)
+
   try {
     const vlmConfig = base64 ? await getAISettings('imageMethodModel') : undefined
     if (base64 && vlmConfig?.model) {

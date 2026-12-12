@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
+import { isRecordMediaPath, recordImagePreview } from './nimi/record-media'
 import { appDataDir } from '@tauri-apps/api/path';
 import { getWorkspacePath } from "./workspace";
 
@@ -37,6 +38,9 @@ export async function convertImage(path: string) {
   if (cachedSrc) {
     return cachedSrc
   }
+
+  const relativePath = normalizedPath.slice(1)
+  if (!isTauri() && isRecordMediaPath(relativePath)) return recordImagePreview(relativePath)
 
   const appDataDirPath = await getCachedAppDataDir()
   const imagePath = appDataDirPath + normalizedPath

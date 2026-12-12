@@ -33,8 +33,8 @@ import { markToMarkdown } from "@/lib/mark-to-markdown";
 import useSettingStore from "@/stores/setting";
 import { TodoItemContent } from "./todo-item-content";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { BaseDirectory, readFile } from "@tauri-apps/plugin-fs";
-import { useRouter } from "next/navigation";
+import { readRecordMedia } from '@/lib/nimi/record-media'
+import { getNimiShell } from '@nimiplatform/app-shell'
 import { NO_TRANSCRIPTION_MESSAGE, transcribeRecording } from "@/lib/audio";
 import { cn, isHttpUrl } from "@/lib/utils";
 import { getMarkTypeListBadgeClasses } from "./mark-type-meta";
@@ -46,7 +46,6 @@ import { createRecordTab } from "./mark-record-tab";
 import { RecordDescriptionDialog } from "./record-description-dialog";
 import { getRecordImageSrc } from "./record-image-asset";
 import { getImageRecordDisplayText, getImageRecordStatus, type ImageRecordStatusLabels, isImageRecord } from "./image-record-status";
-import { useSettingsDialogStore } from "@/stores/settings-dialog";
 import { CANVAS_MARK_DRAG_TYPE } from "@/lib/canvas/drag-data";
 import {
   getDocumentParseMessageKey,
@@ -237,7 +236,6 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
   const { isMultiSelectMode, selectedMarkIds, toggleMarkSelection } = useMarkStore();
   const { recordTextSize, sttModel } = useSettingStore();
   const { fetchMarks } = useMarkStore();
-  const router = useRouter();
   const isMobile = useIsMobile();
   const [isRetryingTranscription, setIsRetryingTranscription] = useState(false);
   const [isReparsingFile, setIsReparsingFile] = useState(false);
@@ -252,7 +250,7 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
   const imageSrc = getRecordImageSrc(mark)
 
   const lineHeight = useMemo(() => getLineHeight(recordTextSize), [recordTextSize])
-  const shouldShowRecordingAction = mark.type === 'recording' && mark.content === NO_TRANSCRIPTION_MESSAGE
+  const shouldShowRecordingAction = mark.type === 'recording' && mark.url && (!mark.content?.trim() || mark.content === NO_TRANSCRIPTION_MESSAGE)
   const itemContent = useMemo(() => getMarkListItemContent(mark), [mark])
   const titleTextClassName = `text-${recordTextSize} font-semibold`
   const compactTitleTextClassName = `text-${recordTextSize} font-medium`
@@ -267,11 +265,7 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
 
   const handleRecordingAction = useCallback(async () => {
     if (!sttModel) {
-      if (isMobile) {
-        router.push('/mobile/setting/pages/audio')
-      } else {
-        useSettingsDialogStore.getState().openSettings('audio')
-      }
+      getNimiShell()?.openModelDrawer('transcribe')
       return
     }
 
@@ -281,7 +275,7 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
 
     try {
       setIsRetryingTranscription(true)
-      const fileData = await readFile(mark.url, { baseDir: BaseDirectory.AppData })
+      const fileData = await readRecordMedia(mark.url)
       const extension = mark.url.split('.').pop()?.toLowerCase()
       const mimeType = extension === 'wav' ? 'audio/wav' :
         extension === 'mp3' ? 'audio/mpeg' :
@@ -323,7 +317,7 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
     } finally {
       setIsRetryingTranscription(false)
     }
-  }, [fetchMarks, isMobile, isRetryingTranscription, mark, recordingT, router, sttModel])
+  }, [fetchMarks, isRetryingTranscription, mark, recordingT, sttModel])
 
   const handleFileReparse = useCallback(async () => {
     if (mark.type !== 'file' || !mark.url || isReparsingFile) return
@@ -641,7 +635,9 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
               )}
               <span className={`ml-auto shrink-0 text-${recordTextSize}`}>{dayjs(mark.createdAt).fromNow()}</span>
             </div>
-            {renderListTextBlock(itemContent.title || t(mark.type), itemContent.preview)}
+            {shouldShowRecordingAction
+              ? renderListTextBlock(recordingT(sttModel ? 'pendingTranscription' : 'pendingModelConfiguration'))
+              : renderListTextBlock(itemContent.title || t(mark.type), itemContent.preview)}
             {mark.url && (
               <div className="mt-2 w-full min-w-0 max-w-full overflow-hidden">
                 <AudioPlayer audioPath={mark.url} />

@@ -1,7 +1,7 @@
 import { loadWebSearchSettings } from '@/lib/web-search/settings'
 import { createNoteGenChatClient } from '@/lib/nimi/chat'
 import { requireNoteGenScope } from '@/lib/nimi/session'
-import { describeEffectiveSelection, NOTEGEN_SLOT_IDS } from '@/lib/nimi/slots'
+import { describeEffectiveSelection, NOTEGEN_SLOT_IDS, supportsNoteImage } from '@/lib/nimi/slots'
 import { toast } from "@/hooks/use-toast";
 import { Store } from "@/lib/nimi/preferences";
 import type OpenAI from 'openai';
@@ -64,8 +64,7 @@ export async function getSystemPromptContent(): Promise<string> {
  * 获取AI设置
  */
 export async function getAISettings(slot = 'primaryModel'): Promise<AiConfig | undefined> {
-  void slot
-  return readTextConfiguration()
+  return readTextConfiguration(slot === 'imageMethodModel')
 }
 
 export async function getAISettingsByModelId(modelId: string): Promise<AiConfig | undefined> {
@@ -73,13 +72,13 @@ export async function getAISettingsByModelId(modelId: string): Promise<AiConfig 
   return readTextConfiguration()
 }
 
-async function readTextConfiguration(): Promise<AiConfig | undefined> {
+async function readTextConfiguration(needsImage = false): Promise<AiConfig | undefined> {
   const scope = requireNoteGenScope()
   const slotId = NOTEGEN_SLOT_IDS.main
   const snapshot = await scope.client.aiConfig.get({ slotId })
   scope.signal.throwIfAborted()
   const selection = snapshot.effectiveSelections.find(item => item.capabilityContract === 'text.generate')
-  if (selection?.state !== 'ready') return undefined
+  if (selection?.state !== 'ready' || (needsImage && !supportsNoteImage(selection))) return undefined
   const search = await loadWebSearchSettings()
   scope.signal.throwIfAborted()
   const label = describeEffectiveSelection(selection) || 'Nimi AI'

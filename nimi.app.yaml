@@ -68,6 +68,9 @@ storage_policy:
     - path_pattern: NoteGen workspace selected by the user
       purpose: Markdown notes and attachments retained on the user's PC
       expected_size_band: Depends on the number of notes and attached media
+    - path_pattern: NoteGen desktop profile
+      purpose: Records, conversation history, pictures, thumbnails and recordings on this PC
+      expected_size_band: Depends on the number and size of saved attachments
 build:
   output_dir: dist-web
   build_command: pnpm run build:web
