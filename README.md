@@ -51,21 +51,13 @@ The Nimi fork starts at [codexu/note-gen 0.40.1](https://github.com/codexu/note-
 
 Desktop Markdown lives in the selected workspace, or in `article` under the registered App profile. SQLite keeps records and conversations in `note.db` and the lexical index in `bm25.db`. Nimi record storage holds application preferences. Use the Nimi button at the edge of the window to choose text generation, embeddings, document reranking, local OCR, speech transcription and speech synthesis. The original Agent still owns tool execution. Its turn budget is 64 tools, with further eligible tools available by page.
 
-### Local build and acceptance
+### Development
 
-The development combination uses Node 24.22.3, pnpm 10.34.7, App Tools 0.16.0-rc.32, SDK 0.24.0-rc.16, Kit and the Windows native carrier 0.24.0-rc.29, and exact nimi-coding 0.7.1. Local development uses complete archives selected in `pnpm-workspace.yaml`. These unpublished archives are under `.nimi/local/packages`. A fresh checkout needs the matching local archives to use this lock. Run `pnpm install --frozen-lockfile`, then `pnpm exec nimi-app check` and `pnpm exec nimi-app test`. Use `pnpm exec nimi-app dev --shell electron` for the supervised app.
+Install the public dependencies with `pnpm install --frozen-lockfile` using the versions in `package.json`. Enable Developer Mode in Nimi Home and run `pnpm dev`. To reopen an existing registration, list the available workspaces with `pnpm exec nimi-app dev --list-registrations` and then run `pnpm exec nimi-app dev --shell electron --resume <selector>`.
 
-On Windows x64, the supervised development registration created a Markdown file with Chinese text and reopened its saved content after a host restart. Model settings saved an existing connector selection. The scrolling cloud-model dialog remained within the native window. NoteGen used the configured DeepSeek V4 Flash route to summarize a fictional meeting into two assignments and retain the Friday deadline. The previously selected local text model reported `ai-text-behavior-unsupported` for that Agent request.
+Run `pnpm dev:web` for the browser companion. The registered HTTPS source needs approval on the primary PC for the Markdown operations you use. The browser keeps an unsent draft during a temporary disconnection. For local OCR, provide an image and choose an on-device OCR model. System-wide capture and third-party sync have separate permission requirements.
 
-The original local-import candidate used Kit/native 0.24.0-rc.28. Nimi Home confirmed installation of version 0.40.1 and launched its window. Its SHA-256 is `121b2fe417f823fdd37aa9f417e1cd5d869f0853849591378214bd07ff75c6ae`. Home reported that Nimi Access was unavailable under the shared source-development Runtime. Installed AI remains unverified. The current candidate adds the dedicated reranking icon and Electron-owned vector and lexical database operations. Its native storage tests cover atomic writes, transaction rollback, original indices and embedding-space isolation.
-
-Hosted Web uses the Vite helper with same-origin coordination cookies. The local HTTPS login control reached the official Nimi account site. Public Registry admission and first-PC consent are required for an end-to-end Web generation or reconnect test. The Web companion has fixed Markdown workspace operations. Browser-backed access to all of the original SQLite workflows, native screen capture, external sync, and plugin or MCP child processes still require porting or real acceptance. No macOS package acceptance, publication or Registry admission is claimed.
-
-The final Windows candidate has SHA-256 `e1f92ae6c9a1b64b3b075c5d51df2e7c7ba58827846c50cf789d8beb9331e78e`. Its root license matches the upstream Git blob and the Windows Node binding is outside ASAR. A production pack preserved the development main entry byte for byte. The final supervised launch reached the access gate and returned `runtime-service-unavailable` in the shared environment. The earlier model response and persistence checks above belong to their observed development runs.
-
-The Web archive has SHA-256 `61d846a8473e10a936ce0b321dd474a8587b9b6d4d338a0a5fd00b65ecfa07c8`. All 260 referenced JavaScript and stylesheet URLs in the exported pages resolve under the 0.40.1 release assets. Storefront revision 1 contains nine images, including the original icon and artwork made from the supervised NoteGen window. Its media ZIP is 292,685 bytes with SHA-256 `29007246fd618771b44df8a59f8d1626a8b101cb29dbf03c827efa5b9500a57c`.
-
-The release workflows separate native packages, Hosted Web bundles and Storefront v2 artwork. Production dependency preflight requires public registry versions. The working development overrides must stay local until those releases exist.
+Use `pnpm exec nimi-app check --production` and `pnpm run test:app` to verify the app and its storage and media adapters. Build the static site with `pnpm run build:web:release`. The [app introduction](NIMI_APP.md) explains what stays on the PC and what goes to a selected model.
 
 ## ❤️ Sponsor
 
