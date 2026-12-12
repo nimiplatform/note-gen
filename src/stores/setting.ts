@@ -12,8 +12,8 @@ import useSyncStore from './sync'
 import { CustomThemeColors } from '@/types/theme'
 import { applyThemeColors, removeThemeColors } from '@/lib/theme-utils'
 import { getNormalizedImageHosting } from '@/lib/image-hosting-config'
-import { normalizeSpeechMode } from '@/lib/speech/preferences'
-import type { SpeechMode } from '@/lib/speech/types'
+import { normalizeSpeechMode, normalizeTranscriptionMode } from '@/lib/speech/preferences'
+import type { SpeechMode, TranscriptionMode } from '@/lib/speech/types'
 import { enqueueAutoDataSync, isAutoDataSyncApplyingRemote } from '@/lib/sync/auto-data-sync-queue'
 import type { InitialDataSyncStrategy } from '@/lib/sync/auto-data-sync-queue'
 import { shouldExcludeFromSync } from '@/config/sync-exclusions'
@@ -199,8 +199,8 @@ interface SettingState {
   textToSpeechMode: SpeechMode
   setTextToSpeechMode: (mode: SpeechMode) => Promise<void>
 
-  speechToTextMode: SpeechMode
-  setSpeechToTextMode: (mode: SpeechMode) => Promise<void>
+  speechToTextMode: TranscriptionMode
+  setSpeechToTextMode: (mode: TranscriptionMode) => Promise<void>
 
   systemPrompt: string
   setSystemPrompt: (systemPrompt: string) => Promise<void>
@@ -620,6 +620,8 @@ const useSettingStore = create<SettingState>((set, get) => ({
         if (key in current && !transientSettingKeys.has(key) && typeof current[key] !== 'function' && key !== 'version') hydrated[key] = value
       }
       const extension = await store.get<string>('agentSystemPromptExtension')
+      hydrated.textToSpeechMode = normalizeSpeechMode(hydrated.textToSpeechMode)
+      hydrated.speechToTextMode = normalizeTranscriptionMode(hydrated.speechToTextMode)
       if (typeof extension === 'string') hydrated.systemPrompt = extension
       await withPrimaryPlatformLock(async () => {
         hydrated.primaryBackupMethod = await store.get('primaryBackupMethod') || get().primaryBackupMethod
@@ -805,12 +807,6 @@ const useSettingStore = create<SettingState>((set, get) => ({
       set({ useImageRepo: savedUseImageRepo })
     }
 
-    const currentTextToSpeechMode = await store.get('textToSpeechMode')
-    set({ textToSpeechMode: normalizeSpeechMode(currentTextToSpeechMode) })
-
-    const currentSpeechToTextMode = await store.get('speechToTextMode')
-    set({ speechToTextMode: normalizeSpeechMode(currentSpeechToTextMode) })
-
     const hydratedSettings: Record<string, unknown> = {}
     const storedPromptExtension = await store.get<string>('agentSystemPromptExtension')
     const legacySystemPrompt = await store.get<string>('systemPrompt')
@@ -864,6 +860,8 @@ const useSettingStore = create<SettingState>((set, get) => ({
     }))
     await store.save()
 
+    hydratedSettings.textToSpeechMode = normalizeSpeechMode(hydratedSettings.textToSpeechMode)
+    hydratedSettings.speechToTextMode = normalizeTranscriptionMode(hydratedSettings.speechToTextMode)
     const workspacePath = typeof hydratedSettings.workspacePath === 'string'
       ? hydratedSettings.workspacePath
       : get().workspacePath
@@ -965,12 +963,11 @@ const useSettingStore = create<SettingState>((set, get) => ({
     set({ textToSpeechMode: normalizedMode })
   },
 
-  speechToTextMode: 'auto',
+  speechToTextMode: 'local',
   setSpeechToTextMode: async (mode) => {
-    const normalizedMode = normalizeSpeechMode(mode)
     const store = await Store.load('store.json')
-    await store.set('speechToTextMode', normalizedMode)
-    set({ speechToTextMode: normalizedMode })
+    await store.set('speechToTextMode', mode)
+    set({ speechToTextMode: mode })
   },
 
   systemPrompt: '',

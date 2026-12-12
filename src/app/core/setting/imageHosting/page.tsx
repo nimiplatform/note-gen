@@ -83,9 +83,10 @@ const IMAGE_HOSTING_ICONS: Record<ImageHostingType, LucideIcon> = {
   upyun: UploadCloud,
 }
 
-export default function ImageHostingPage({ mobile = false }: { mobile?: boolean }) {
+export default function ImageHostingPage() {
   const t = useTranslations()
   const pathname = usePathname()
+  const mobile = pathname.startsWith('/mobile/')
   const settingsReady = useSettingsHydrationStore(state => state.status === 'ready')
   const hostingInitialized = useImageStore(state => state.initialized)
   const dialogActive = useSettingsDialogStore(state => state.open && state.activeSection === 'imageHosting')

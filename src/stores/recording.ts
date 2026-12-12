@@ -1,186 +1,130 @@
 import { create } from 'zustand'
+import { requireNoteGenScope } from '@/lib/nimi/session'
+import type { RecordingInput } from '@/lib/nimi/transcription'
+import type { TranscriptionMode } from '@/lib/speech/types'
 
 interface RecordingState {
-  // 录音状态
   isRecording: boolean
   isPaused: boolean
-  recordingDuration: number // 录音时长（秒）
-
-  // 录音数据
-  audioChunks: Blob[]
-  mediaRecorder: MediaRecorder | null
-
-  // 计时器
-  timerId?: NodeJS.Timeout
-
-  // 控制方法
-  startRecording: () => Promise<void>
+  recordingDuration: number
+  startRecording: (mode: TranscriptionMode) => Promise<void>
   pauseRecording: () => void
   resumeRecording: () => void
-  stopRecording: () => Promise<Blob | null>
+  stopRecording: () => Promise<RecordingInput | null>
   cancelRecording: () => void
-  
-  // 内部方法
-  setRecordingDuration: (duration: number) => void
-  resetState: () => void
 }
 
-const useRecordingStore = create<RecordingState>((set, get) => ({
-  isRecording: false,
-  isPaused: false,
-  recordingDuration: 0,
-  audioChunks: [],
-  mediaRecorder: null,
+interface Capture {
+  scope: RecordingInput['scope']
+  mode: TranscriptionMode
+  recorder?: MediaRecorder
+  timer?: ReturnType<typeof setInterval>
+  finish?: (result: RecordingInput | null) => void
+}
 
-  setRecordingDuration: (duration) => set({ recordingDuration: duration }),
+const idle = { isRecording: false, isPaused: false, recordingDuration: 0 }
 
-  startRecording: async () => {
-    try {
+const useRecordingStore = create<RecordingState>((set) => {
+  let current: Capture | undefined
+
+  const release = (capture: Capture, audio?: Blob) => {
+    if (current !== capture) return
+    current = undefined
+    const { recorder, scope, mode } = capture
+    scope.signal.removeEventListener('abort', cancelRecording)
+    clearInterval(capture.timer)
+    if (recorder) {
+      recorder.ondataavailable = null
+      recorder.onstop = null
+      if (recorder.state !== 'inactive') recorder.stop()
+      recorder.stream.getTracks().forEach(track => track.stop())
+    }
+    set(idle)
+    capture.finish?.(audio && !scope.signal.aborted ? { audio, scope, mode } : null)
+  }
+
+  const cancelRecording = () => {
+    if (current) release(current)
+  }
+
+  return {
+    ...idle,
+    cancelRecording,
+    startRecording: async (mode) => {
+      if (current) return
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('当前环境不支持麦克风录音，请检查 Android WebView 或应用权限配置')
       }
-
-      // 请求麦克风权限
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      
-      // 优先尝试更兼容的格式
-      let mimeType = 'audio/webm'
-      const supportedTypes = [
-        'audio/wav',
-        'audio/mp4',
-        'audio/webm;codecs=opus',
-        'audio/ogg;codecs=opus',
-        'audio/webm'
-      ]
-      
-      for (const type of supportedTypes) {
-        if (MediaRecorder.isTypeSupported(type)) {
-          mimeType = type
-          break
+      const scope = requireNoteGenScope()
+      const capture: Capture = { scope, mode }
+      current = capture
+      scope.signal.addEventListener('abort', cancelRecording, { once: true })
+      let stream: MediaStream | undefined
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        // Permission can resolve after the session ended or a new recording started.
+        if (current !== capture) {
+          stream.getTracks().forEach(track => track.stop())
+          return
         }
-      }
-      
-      // 创建MediaRecorder实例
-      const mediaRecorder = new MediaRecorder(stream, { mimeType })
-      
-      const chunks: Blob[] = []
-      
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunks.push(event.data)
+        const mimeType = [
+          'audio/wav', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm',
+        ].find(type => MediaRecorder.isTypeSupported(type)) ?? 'audio/webm'
+        const recorder = new MediaRecorder(stream, { mimeType })
+        capture.recorder = recorder
+        const chunks: Blob[] = []
+        recorder.ondataavailable = event => {
+          if (current === capture && event.data.size > 0) chunks.push(event.data)
         }
-      }
-      
-      mediaRecorder.start()
-      
-      // 启动计时器，保存到 state
-      const timerId = setInterval(() => {
-        const state = get()
-        if (state.isRecording && !state.isPaused) {
-          set({ recordingDuration: state.recordingDuration + 1 })
-        } else {
-          // 暂停时清除计时器
-          clearInterval(state.timerId)
-          set({ timerId: undefined })
+        recorder.onstop = () => {
+          if (current === capture) release(capture, new Blob(chunks, { type: recorder.mimeType || mimeType }))
         }
-      }, 1000)
-
-      set({
-        isRecording: true,
-        isPaused: false,
-        audioChunks: chunks,
-        mediaRecorder,
-        recordingDuration: 0,
-        timerId
-      })
-      
-    } catch (error) {
-      console.error('启动录音失败:', error)
-      
-      // 根据错误类型提供更具体的错误信息
-      if (error instanceof DOMException) {
-        if (error.name === 'NotAllowedError') {
-          throw new Error('麦克风权限被拒绝，请在系统设置中允许 NoteGen 访问麦克风')
-        } else if (error.name === 'NotFoundError') {
-          throw new Error('未检测到麦克风设备，请连接麦克风后重试')
-        } else if (error.name === 'NotReadableError') {
-          throw new Error('麦克风正在被其他应用使用，请关闭其他应用后重试')
+        recorder.start()
+        capture.timer = setInterval(() => {
+          if (recorder.state === 'recording') {
+            set(state => ({ recordingDuration: state.recordingDuration + 1 }))
+          }
+        }, 1000)
+        set({ isRecording: true })
+      } catch (error) {
+        if (current !== capture) return
+        if (!capture.recorder) stream?.getTracks().forEach(track => track.stop())
+        release(capture)
+        if (error instanceof DOMException) {
+          if (error.name === 'NotAllowedError') {
+            throw new Error('麦克风权限被拒绝，请在系统设置中允许 NoteGen 访问麦克风')
+          } else if (error.name === 'NotFoundError') {
+            throw new Error('未检测到麦克风设备，请连接麦克风后重试')
+          } else if (error.name === 'NotReadableError') {
+            throw new Error('麦克风正在被其他应用使用，请关闭其他应用后重试')
+          }
         }
+        throw new Error('无法启动录音，请检查麦克风设备和权限设置')
       }
-      
-      throw new Error('无法启动录音，请检查麦克风设备和权限设置')
-    }
-  },
+    },
 
-  pauseRecording: () => {
-    const { mediaRecorder, timerId } = get()
-    if (mediaRecorder && mediaRecorder.state === 'recording') {
-      mediaRecorder.pause()
-      // 暂停时清除计时器
-      if (timerId) {
-        clearInterval(timerId)
-      }
-      set({ isPaused: true, timerId: undefined })
-    }
-  },
+    pauseRecording: () => {
+      if (current?.recorder?.state !== 'recording') return
+      current.recorder.pause()
+      set({ isPaused: true })
+    },
 
-  resumeRecording: () => {
-    const { mediaRecorder } = get()
-    if (mediaRecorder && mediaRecorder.state === 'paused') {
-      mediaRecorder.resume()
+    resumeRecording: () => {
+      if (current?.recorder?.state !== 'paused') return
+      current.recorder.resume()
       set({ isPaused: false })
-    }
-  },
+    },
 
-  stopRecording: async (): Promise<Blob | null> => {
-    const { mediaRecorder, audioChunks, timerId } = get()
-
-    // 停止时清除计时器
-    if (timerId) {
-      clearInterval(timerId)
-    }
-
-    if (!mediaRecorder) {
-      return null
-    }
-    
-    return new Promise((resolve) => {
-      mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || audioChunks[0]?.type || 'audio/webm' })
-        mediaRecorder.stream.getTracks().forEach(track => track.stop())
-        get().resetState()
-        resolve(audioBlob)
-      }
-      
-      mediaRecorder.stop()
-    })
-  },
-
-  cancelRecording: () => {
-    const { mediaRecorder } = get()
-    
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      mediaRecorder.stop()
-    }
-    
-    get().resetState()
-  },
-
-  resetState: () => {
-    const { timerId } = get()
-    // 重置时清除计时器
-    if (timerId) {
-      clearInterval(timerId)
-    }
-    set({
-      isRecording: false,
-      isPaused: false,
-      recordingDuration: 0,
-      audioChunks: [],
-      mediaRecorder: null,
-      timerId: undefined
-    })
+    stopRecording: async () => {
+      const capture = current
+      const recorder = capture?.recorder
+      if (!capture || !recorder || recorder.state === 'inactive') return null
+      return new Promise<RecordingInput | null>(resolve => {
+        capture.finish = resolve
+        recorder.stop()
+      })
+    },
   }
-}))
+})
 
 export default useRecordingStore

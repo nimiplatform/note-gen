@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "nimi-app dev --shell electron",
-    "build": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next build --turbopack && pnpm build:prune-maps",
+    "build": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next build && pnpm build:prune-maps",
     "plugin-runtime:build": "esbuild src/lib/plugins/runtime/plugin-runtime.worker.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=public/plugin-runtime.js",
     "plugin-runtime:watch": "pnpm plugin-runtime:build --watch",
     "markdown-lexer:build": "esbuild src/app/core/main/editor/markdown/markdown-lexer-worker.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=public/markdown-lexer.js",
@@ -14,7 +14,7 @@
     "docs:build": "npm --prefix ./docs run build",
     "sync:self-hosted-schema": "pnpm dlx openapi-typescript@7.13.0 ${NOTEGEN_SERVER_OPENAPI_URL:-http://localhost:3000/openapi.json} -o src/lib/self-hosted-sync/generated/openapi.ts",
     "dev:upstream": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next dev --turbopack -p 3456 -H 0.0.0.0",
-    "dev:renderer": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next dev --turbopack --hostname 127.0.0.1 --port 3456",
+    "dev:renderer": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next dev --hostname 127.0.0.1 --port 3456",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
     "dev:web": "nimi-app dev --platform web",
     "dev:web-renderer": "vite --config vite.web.config.ts",

@@ -35,7 +35,9 @@ import { TodoItemContent } from "./todo-item-content";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { readRecordMedia } from '@/lib/nimi/record-media'
 import { getNimiShell } from '@nimiplatform/app-shell'
-import { NO_TRANSCRIPTION_MESSAGE, transcribeRecording } from "@/lib/audio";
+import { NO_TRANSCRIPTION_MESSAGE } from "@/lib/speech/transcription-fallback";
+import { requireNoteGenScope } from "@/lib/nimi/session";
+import { transcribeRecording, TranscriptionUnavailable } from "@/lib/nimi/transcription";
 import { cn, isHttpUrl } from "@/lib/utils";
 import { getMarkTypeListBadgeClasses } from "./mark-type-meta";
 import { canEditRecordDescription, getMarkListItemContent } from "./mark-list-item-content";
@@ -265,7 +267,7 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
 
   const handleRecordingAction = useCallback(async () => {
     if (!sttModel) {
-      getNimiShell()?.openModelDrawer('transcribe')
+      getNimiShell()?.openCenter({ section: 'models', slotId: 'transcribe' })
       return
     }
 
@@ -275,7 +277,10 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
 
     try {
       setIsRetryingTranscription(true)
+      const scope = requireNoteGenScope()
+      const mode = useSettingStore.getState().speechToTextMode
       const fileData = await readRecordMedia(mark.url)
+      scope.signal.throwIfAborted()
       const extension = mark.url.split('.').pop()?.toLowerCase()
       const mimeType = extension === 'wav' ? 'audio/wav' :
         extension === 'mp3' ? 'audio/mpeg' :
@@ -285,7 +290,8 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
         'audio/webm'
       const buffer = fileData.buffer.slice(fileData.byteOffset, fileData.byteOffset + fileData.byteLength) as ArrayBuffer
       const audioBlob = new Blob([buffer], { type: mimeType })
-      const transcription = await transcribeRecording(audioBlob)
+      const transcription = await transcribeRecording({ audio: audioBlob, mode, scope })
+      scope.signal.throwIfAborted()
 
       if (!transcription.trim()) {
         toast({
@@ -301,6 +307,7 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
         desc: transcription.substring(0, 100),
         content: transcription,
       })
+      scope.signal.throwIfAborted()
       await fetchMarks()
 
       toast({
@@ -308,10 +315,14 @@ export const MarkWrapper = React.memo(({mark, variant = 'list', interactive = tr
         description: recordingT('retrySuccess'),
       })
     } catch (error) {
-      console.error('重新识别录音失败:', error)
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      if (error instanceof TranscriptionUnavailable) {
+        getNimiShell()?.openCenter({ section: 'models', slotId: 'transcribe' })
+      }
       toast({
         title: recordingT('error'),
-        description: error instanceof Error ? error.message : recordingT('retryError'),
+        description: error instanceof TranscriptionUnavailable ? recordingT(error.reason)
+          : error instanceof Error ? error.message : recordingT('retryError'),
         variant: 'destructive',
       })
     } finally {

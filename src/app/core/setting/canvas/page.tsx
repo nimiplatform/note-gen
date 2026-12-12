@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
   ArrowDownNarrowWide,
@@ -45,7 +46,8 @@ const insertBehaviorOptions: CanvasInsertBehavior[] = ['keep', 'select']
 const viewModeOptions: CanvasManagerViewMode[] = ['grid', 'list']
 const sortModeOptions: CanvasManagerSortMode[] = ['updated', 'created', 'name']
 
-export default function CanvasSettingPage({ mobile = false }: { mobile?: boolean }) {
+export default function CanvasSettingPage() {
+  const mobile = usePathname().startsWith('/mobile/')
   const t = useTranslations('settings.canvas')
   const {
     canvasGridVisible,

@@ -1807,10 +1807,12 @@
       "stt": {
         "title": "Speech-to-Text (STT)",
         "desc": "Configure voice recognition to convert speech to text records.",
-        "modeDesc": "Prefer native browser recognition by default, and fall back to a model when local support is unavailable.",
+        "localOnly": "Local only",
+        "selectedModel": "Use selected model",
+        "modeDesc": "Local only keeps transcription on this PC. Use selected model lets a cloud service receive your audio if you select a cloud model.",
         "model": {
           "title": "STT Model",
-          "desc": "Optional. Configure a model for auto fallback or for model-only mode."
+          "desc": "Choose a model in Nimi to transcribe recordings. You can save audio without a transcript."
         }
       }
     },
@@ -6351,9 +6353,8 @@
     "cancel": "Cancel",
     "error": "Error",
     "success": "Success",
-    "noModelConfigured": "Speech recognition model not configured, please configure in settings first",
-    "speechUnavailable": "The current speech recognition mode is unavailable. Check local speech support or model configuration.",
-    "fallbackToModel": "Local speech recognition is unavailable, so the app switched to model transcription automatically.",
+    "noModelConfigured": "Choose a transcription model in Nimi, then try again.",
+    "localModelRequired": "Audio was not sent. Choose a local transcription model in Nimi. To allow a cloud model, choose Use selected model in Audio settings.",
     "startError": "Unable to start recording",
     "noAudioData": "No audio data recorded",
     "transcriptionSuccess": "Speech recognition completed",

@@ -14,19 +14,14 @@ import {
 import { readNimiModelChoices } from '@/lib/nimi/model-choices'
 import { bindNoteGenSession } from '@/lib/nimi/session'
 import { NOTEGEN_APP_ID } from '@/lib/nimi/slots'
+import { useTheme } from 'next-themes'
+import { useI18n } from '@/hooks/useI18n'
 import useSettingStore from '@/stores/setting'
 
 const isWebCarrier = Boolean(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG)
 const NimiDesktopChrome = isWebCarrier
   ? null
   : dynamic(() => import('./nimi-desktop-chrome'), { ssr: false })
-
-function detectLanguage(): 'zh' | 'en' {
-  if (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh')) {
-    return 'zh'
-  }
-  return 'en'
-}
 
 function readDesktopShellBootstrap(): NimiShellBootstrap | null {
   if (typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined') {
@@ -128,7 +123,17 @@ function ActiveSessionContent({ session, language, children }: {
 export function NimiAccess({ children }: { children: ReactNode }) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [session, setSession] = useState<NimiAppSession | null>(null)
-  const [language] = useState<'zh' | 'en'>(detectLanguage)
+  const { currentLocale } = useI18n()
+  const language = currentLocale.startsWith('zh') ? 'zh' : 'en'
+  const { resolvedTheme } = useTheme()
+
+  useEffect(() => {
+    document.documentElement.lang = currentLocale
+  }, [currentLocale])
+
+  useEffect(() => {
+    if (resolvedTheme) document.documentElement.dataset.nimiScheme = resolvedTheme
+  }, [resolvedTheme])
 
   useEffect(() => {
     let stopped = false
@@ -173,6 +178,7 @@ export function NimiAccess({ children }: { children: ReactNode }) {
       const { session: created, shell } = createNoteGenDesktopShellSession(
         NOTEGEN_APP_ID,
         containerRef.current ?? document.body,
+        abortController.signal,
       )
       if (stopped) {
         shell.remove()
@@ -200,7 +206,7 @@ export function NimiAccess({ children }: { children: ReactNode }) {
       createdBootstrap?.remove()
       ownedSession?.dispose()
     }
-  }, [language])
+  }, [])
 
   return (
     <div ref={containerRef} className="flex h-dvh min-h-0 flex-col">

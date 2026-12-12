@@ -15,7 +15,11 @@ export function useI18n() {
     const refresh = () => setCurrentLocale(normalizeLocale(localStorage.getItem(LANGUAGE_STORAGE_KEY)));
     refresh();
     window.addEventListener(PLUGIN_LANGUAGES_CHANGED, refresh);
-    return () => window.removeEventListener(PLUGIN_LANGUAGES_CHANGED, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(PLUGIN_LANGUAGES_CHANGED, refresh);
+      window.removeEventListener('storage', refresh);
+    };
   }, []);
 
   const changeLanguage = (locale: string) => {
@@ -23,7 +27,6 @@ export function useI18n() {
 
     localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLocale);
     setCurrentLocale(nextLocale);
-    // 刷新页面以应用新语言
     window.dispatchEvent(new Event(PLUGIN_LANGUAGES_CHANGED));
   };
 

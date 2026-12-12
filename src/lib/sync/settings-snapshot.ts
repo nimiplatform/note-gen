@@ -1,4 +1,4 @@
-import { normalizeSpeechMode } from '@/lib/speech/preferences'
+import { normalizeSpeechMode, normalizeTranscriptionMode } from '@/lib/speech/preferences'
 import { filterSyncData, type SyncExclusionOptions } from '@/config/sync-exclusions'
 import { DEFAULT_EDITOR_CONTENT_WIDTH, normalizeEditorContentWidth, normalizeEditorLineHeight, normalizeEditorViewMode } from '@/lib/editor-layout-styles'
 import { normalizeOutlinePosition } from '@/lib/outline-preferences'
@@ -17,7 +17,7 @@ export function normalizeSettingsSnapshot(value: Record<string, unknown>, defaul
   result.editorContentWidth = normalizeEditorContentWidth(value.editorContentWidth
     ?? (value.centeredContent === true ? 'standard' : DEFAULT_EDITOR_CONTENT_WIDTH))
   const normalizers: Record<string, (value: unknown) => unknown> = {
-    textToSpeechMode: normalizeSpeechMode, speechToTextMode: normalizeSpeechMode,
+    textToSpeechMode: normalizeSpeechMode, speechToTextMode: normalizeTranscriptionMode,
     editorLineHeight: normalizeEditorLineHeight, editorViewMode: normalizeEditorViewMode,
     outlinePosition: normalizeOutlinePosition, recordViewMode: normalizeRecordViewMode,
     recordSortMode: normalizeRecordSortMode, recordSaveTargetMode: normalizeRecordSaveTargetMode,

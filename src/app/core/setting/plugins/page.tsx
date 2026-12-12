@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Blocks, CircleAlert, RefreshCw } from 'lucide-react'
@@ -19,7 +20,8 @@ import { InstalledPluginsTab } from './installed-plugins-tab'
 import { MarketplaceTab } from './marketplace-tab'
 import { UpdatesTab } from './updates-tab'
 
-export default function PluginsSettingPage({ mobile = false }: { mobile?: boolean }) {
+export default function PluginsSettingPage() {
+  const mobile = usePathname().startsWith('/mobile/')
   const t = useTranslations('settings.plugins')
   const locale = useLocale()
   const initialized = usePluginStore((state) => state.initialized)

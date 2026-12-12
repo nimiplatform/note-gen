@@ -13,7 +13,7 @@ locales:
   zh:
     display_name: NoteGen
     summary: 在 Markdown 工作区收集想法，为写作、知识检索和语音任务选择模型。
-surface_tone: light
+surface_tone: auto
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:3456
@@ -41,14 +41,17 @@ ai_slots:
     description: Generate summaries, draft edits, and power the writing assistant.
     required: true
   - slot_id: embed
+    required: false
     capability_contract: text.embed
     label: Embedding Model
     description: Index Markdown notes for semantic knowledge search.
   - slot_id: rerank
+    required: false
     capability_contract: text.rerank
     label: Rerank Model
     description: Re-rank retrieved knowledge base results by relevance.
   - slot_id: transcribe
+    required: false
     capability_contract: audio.transcribe
     label: Transcription Model
     description: Convert voice recordings into Markdown text.
@@ -59,6 +62,7 @@ ai_slots:
     local_only: true
     required: false
   - slot_id: speech
+    required: false
     capability_contract: audio.synthesize
     label: Speech Model
     description: Read notes aloud with synthesized speech.

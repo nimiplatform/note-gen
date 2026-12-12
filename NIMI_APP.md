@@ -8,11 +8,11 @@ To use chat or summarize a note, choose a text model with the Nimi button at the
 
 In **Records**, use **Import screenshot file** to choose an existing screenshot. With image recognition enabled, NoteGen uses the local OCR model to extract text. You can still save the screenshot without a model. For other pictures, the image button can send the picture or its recognized text to your chat model. Turn off **Image Recognition** to skip that step. Image hosting, if enabled separately, can also receive those pictures.
 
-Click the microphone to start or stop recording. Double-click it to choose an audio file. If a transcript is unavailable, you can play the saved audio, choose a transcription model and try again from the record.
+Click the microphone to start or stop recording. Double-click it to choose an audio file. If a transcript is unavailable, you can play the saved audio, choose a transcription model and try again from the record. With **Local only** in audio settings, transcription requires a local model. If you select a cloud model, choose **Use selected model** to allow it to receive the audio.
 
 ## Work in your browser
 
-Keep NoteGen and Nimi Home open on your primary PC. Sign in to the Web App with the same Nimi account. In Home, allow the browser to list and read notes in the PC workspace. Saving changes and creating files have separate permissions. Open a note in the file list to edit it or summarize it. If the connection drops, keep the tab open while editing, reconnect through the account menu, then save your draft.
+Keep NoteGen and Nimi Home open on your primary PC. Sign in to the Web App with the same Nimi account. In Home, allow the browser to list and read notes in the PC workspace. Saving changes and creating files have separate permissions. Open a note in the file list to edit it or summarize it. If the connection drops, keep the tab open while editing, open **Connection & access** from the Nimi button at the edge of the window to reconnect, then save your draft.
 
 ## Your notes and data
 

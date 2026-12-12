@@ -12,7 +12,7 @@ export function ModelSelect({ slotId }: { slotId: NoteGenSlotId }) {
   function choose() {
     const { open, closeSettings } = useSettingsDialogStore.getState()
     if (open) closeSettings()
-    getNimiShell()?.openModelDrawer(slotId)
+    getNimiShell()?.openCenter({ section: 'models', slotId })
   }
 
   return <Button type="button" variant="outline" size="sm" onClick={choose}>{t('chatAction')}</Button>

@@ -1728,10 +1728,12 @@
       "stt": {
         "title": "语音转文本（STT）",
         "desc": "配置录音识别功能，将语音转换为文字记录。",
-        "modeDesc": "默认优先使用浏览器原生识别，不支持时再回退到模型识别。",
+        "localOnly": "仅本地",
+        "selectedModel": "使用所选模型",
+        "modeDesc": "“仅本地”只允许在本机转写。启用“使用所选模型”后，如果选择云端模型，录音将发送给该服务。",
         "model": {
           "title": "识别模型",
-          "desc": "可选。配置后可在自动模式下回退使用，或在仅模型模式下强制使用。"
+          "desc": "在 Nimi 中选择转写模型。未配置时仍可保存录音。"
         }
       }
     },
@@ -6351,9 +6353,8 @@
     "cancel": "取消",
     "error": "错误",
     "success": "成功",
-    "noModelConfigured": "未配置语音识别模型，请先在设置中配置",
-    "speechUnavailable": "当前识别方式不可用，请检查本地语音支持或模型配置",
-    "fallbackToModel": "本地语音识别不可用，已自动切换为模型识别",
+    "noModelConfigured": "请在 Nimi 中选择转写模型后重试。",
+    "localModelRequired": "录音未发送。请在 Nimi 中选择本机转写模型。如需使用云端模型，请在语音设置中选择“使用所选模型”。",
     "startError": "无法启动录音",
     "noAudioData": "未录制到音频数据",
     "transcriptionSuccess": "语音识别完成",

@@ -29,6 +29,20 @@ export function readRecordMedia(path: string) {
   return isTauri() ? readFile(path, appData) : media<Uint8Array<ArrayBuffer>>('read', path)
 }
 
+export async function saveRecordingFile(audio: Blob, signal: AbortSignal): Promise<string> {
+  const formats: Record<string, string> = {
+    wav: 'wav', mpeg: 'mp3', mp3: 'mp3', mp4: 'm4a', m4a: 'm4a',
+    webm: 'webm', ogg: 'ogg', flac: 'flac', aac: 'aac',
+  }
+  const format = audio.type.split(';')[0].split('/')[1]?.replace(/^x-/, '')
+  const path = `recordings/recording_${crypto.randomUUID()}.${formats[format] || 'webm'}`
+  const bytes = new Uint8Array(await audio.arrayBuffer())
+  signal.throwIfAborted()
+  await createRecordMedia(path, bytes)
+  signal.throwIfAborted()
+  return path
+}
+
 export function recordMediaExists(path: string) {
   return isTauri() ? exists(path, appData) : media<boolean>('exists', path)
 }

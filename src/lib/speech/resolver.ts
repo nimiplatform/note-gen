@@ -1,25 +1,10 @@
-import type { SpeechCapabilities, SpeechEngineResolution, SpeechMode, SpeechTask } from './types.ts'
-
-function getAvailability(task: SpeechTask, capabilities: SpeechCapabilities) {
-  if (task === 'tts') {
-    return {
-      local: capabilities.localTtsAvailable,
-      model: capabilities.modelTtsAvailable,
-    }
-  }
-
-  return {
-    local: capabilities.localSttAvailable,
-    model: capabilities.modelSttAvailable,
-  }
-}
+import type { SpeechCapabilities, SpeechEngineResolution, SpeechMode } from './types.ts'
 
 export function resolveSpeechEngine(
-  task: SpeechTask,
   mode: SpeechMode,
   capabilities: SpeechCapabilities,
 ): SpeechEngineResolution {
-  const availability = getAvailability(task, capabilities)
+  const availability = { local: capabilities.localTtsAvailable, model: capabilities.modelTtsAvailable }
 
   if (mode === 'local') {
     return availability.local

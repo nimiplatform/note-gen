@@ -11,7 +11,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Mic, Square, Play, Pause, Loader2 } from 'lucide-react';
 import useRecordingStore from '@/stores/recording';
-import { NO_TRANSCRIPTION_MESSAGE, transcribeRecording } from '@/lib/audio';
+import { insertMark } from '@/db/marks';
+import { saveRecordingFile } from '@/lib/nimi/record-media';
+import { transcribeRecording, TranscriptionUnavailable } from '@/lib/nimi/transcription';
+import { getDefaultRecordSaveTagId } from '@/lib/record-save-target';
+import useSettingStore from '@/stores/setting';
 import { useTranslations } from 'next-intl';
 import { toast } from '@/hooks/use-toast';
 
@@ -46,9 +50,8 @@ export function RecordingDialog({ open, onOpenChange, onTranscriptionComplete }:
   // 开始录音
   const handleStart = async () => {
     try {
-      await startRecording();
+      await startRecording(useSettingStore.getState().speechToTextMode);
     } catch (error) {
-      cancelRecording();
       toast({
         title: t('error'),
         description: error instanceof Error ? error.message : t('startError'),
@@ -70,18 +73,27 @@ export function RecordingDialog({ open, onOpenChange, onTranscriptionComplete }:
   const handleStop = async () => {
     try {
       setIsProcessing(true);
-      const audioBlob = await stopRecording();
-      
-      if (!audioBlob) {
-        toast({
-          title: t('error'),
-          description: t('noAudioData'),
-          variant: 'destructive',
-        });
-        return;
+      const captured = await stopRecording();
+      if (!captured) return;
+      const { audio, scope: { signal } } = captured;
+      if (!audio.size) throw new Error(t('noAudioData'));
+      const url = await saveRecordingFile(audio, signal);
+      let transcription = '';
+      let failure = t('transcriptionEmpty');
+      try {
+        const mode = useSettingStore.getState().speechToTextMode === 'local' ? 'local' : captured.mode;
+        transcription = await transcribeRecording({ ...captured, mode });
+      } catch (error) {
+        failure = error instanceof TranscriptionUnavailable ? t(error.reason) : t('transcriptionError');
       }
-
-      const transcription = await transcribeRecording(audioBlob);
+      signal.throwIfAborted();
+      const tagId = await getDefaultRecordSaveTagId();
+      signal.throwIfAborted();
+      await insertMark({
+        tagId, type: 'recording', url, content: transcription,
+        desc: transcription.trim().slice(0, 100) || t('pendingTranscription'),
+      }, async () => signal.throwIfAborted());
+      signal.throwIfAborted();
       
       if (transcription) {
         toast({
@@ -93,11 +105,12 @@ export function RecordingDialog({ open, onOpenChange, onTranscriptionComplete }:
       } else {
         toast({
           title: t('error'),
-          description: NO_TRANSCRIPTION_MESSAGE,
+          description: `${failure} ${t('pendingTranscription')}`,
           variant: 'destructive',
         });
       }
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       console.error('语音识别失败:', error);
       toast({
         title: t('error'),

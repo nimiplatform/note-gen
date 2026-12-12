@@ -49,7 +49,7 @@ const MobileRecordDetail = dynamic(
   { ssr: false },
 )
 const MobileCanvasEditorScreen = dynamic(
-  () => import('./canvas/editor/page').then(module => module.MobileCanvasEditorScreen),
+  () => import('./canvas/editor/screen').then(module => module.MobileCanvasEditorScreen),
   { ssr: false },
 )
 const MemoryAutoNotifications = dynamic(

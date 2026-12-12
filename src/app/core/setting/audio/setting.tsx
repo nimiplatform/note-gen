@@ -89,9 +89,12 @@ export function Setting() {
             <ResponsiveSelect
               title={t('mode.title')}
               value={speechToTextMode}
-              onValueChange={value => setSpeechToTextMode(value as SpeechMode)}
+              onValueChange={value => setSpeechToTextMode(value === 'model' ? 'model' : 'local')}
               className="w-full sm:w-[180px]"
-              options={modeOptions}
+              options={[
+                { value: 'local', label: t('stt.localOnly') },
+                { value: 'model', label: t('stt.selectedModel') },
+              ]}
             />
           </ItemActions>
         </Item>

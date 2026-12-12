@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import {
@@ -273,7 +274,8 @@ function SortableProviderField({
   )
 }
 
-export default function WebSearchSettingPage({ mobile = false }: { mobile?: boolean }) {
+export default function WebSearchSettingPage() {
+  const mobile = usePathname().startsWith('/mobile/')
   const t = useTranslations('settings.webSearch')
   const [settings, setSettings] = useState<WebSearchSettings>()
   const [visibleKeys, setVisibleKeys] = useState<Partial<Record<WebSearchApiProvider, boolean>>>({})

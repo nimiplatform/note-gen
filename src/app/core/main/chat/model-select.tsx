@@ -16,7 +16,7 @@ export function ModelSelect({ display }: { display: 'status' | 'panel' }) {
   const name = selected || t('noModel')
   const label = active && active !== selected ? active + ' → ' + name : name
   const Icon = selected ? BotMessageSquare : BotOff
-  const choose = () => getNimiShell()?.openModelDrawer('main')
+  const choose = () => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })
 
   if (display === 'panel') {
     return <ChatToolItem icon={Icon} title={tools('title')} description={tools('description')} value={label} onClick={choose} />

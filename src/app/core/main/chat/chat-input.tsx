@@ -1580,7 +1580,7 @@ ${previewLines.join('\n')}
       {showModelSetup && (
         <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 pb-1">
           <p className="text-xs text-muted-foreground">{t('initialSetup.model.chatHint')}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => getNimiShell()?.openModelDrawer('main')}>
+          <Button type="button" variant="outline" size="sm" onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}>
             {t('initialSetup.model.chatAction')}
           </Button>
         </div>

@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useTranslations } from 'next-intl'
 import { toast } from '@/hooks/use-toast'
-import { transcribeRecording } from '@/lib/audio'
-import { createRecordMedia } from '@/lib/nimi/record-media'
+import { transcribeRecording, TranscriptionUnavailable, type RecordingInput } from '@/lib/nimi/transcription'
+import { saveRecordingFile } from '@/lib/nimi/record-media'
+import { requireNoteGenScope } from '@/lib/nimi/session'
 import { useRef } from 'react'
 import { convertToWav } from '@/lib/audio-converter'
 import { useEffect } from 'react'
@@ -31,7 +32,6 @@ export function ControlRecording() {
     recordingDuration,
     startRecording,
     stopRecording,
-    cancelRecording,
   } = useRecordingStore()
   
   // 监听快捷键
@@ -60,9 +60,8 @@ export function ControlRecording() {
   // 开始录音
   const handleStart = async () => {
     try {
-      await startRecording()
+      await startRecording(useSettingStore.getState().speechToTextMode)
     } catch (error) {
-      cancelRecording()
       toast({
         title: t('recording.error'),
         description: error instanceof Error ? error.message : t('recording.startError'),
@@ -74,31 +73,13 @@ export function ControlRecording() {
   // 停止录音
   const handleStop = async () => {
     try {
-      const audioBlob = await stopRecording()
-      if (!audioBlob) {
-        throw new Error(t('recording.noAudioData'))
-      }
-      
-      // 转换为 WAV 格式
-      const wavBlob = await convertToWav(audioBlob)
-      
-      // 创建队列ID
-      const queueId = `recording-${Date.now()}`
-      const tagId = await getDefaultRecordSaveTagId()
-      
-      // 添加到队列中显示识别中的状态
-      addQueue({
-        queueId,
-        tagId,
-        type: 'recording',
-        progress: t('recording.processing'),
-        startTime: Date.now()
-      })
-
-      // 后台异步识别（使用转换后的 WAV）
-      processTranscription(wavBlob, queueId, tagId)
-      
+      const captured = await stopRecording()
+      if (!captured) return
+      const audio = await convertToWav(captured.audio)
+      if (captured.scope.signal.aborted) return
+      await queueRecording({ ...captured, audio })
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       console.error('停止录音失败:', error)
       toast({
         title: t('recording.error'),
@@ -108,72 +89,59 @@ export function ControlRecording() {
     }
   }
   
-  // 保存音频文件到本地
-  const saveAudioFile = async (audioBlob: Blob): Promise<string> => {
-    const id = crypto.randomUUID()
-    // 根据 MIME 类型确定文件扩展名
-    const extension = audioBlob.type.includes('wav') ? 'wav' :
-                      audioBlob.type.includes('mpeg') || audioBlob.type.includes('mp3') ? 'mp3' :
-                      audioBlob.type.includes('mp4') || audioBlob.type.includes('m4a') ? 'mp4' : 
-                      audioBlob.type.includes('webm') ? 'webm' : 
-                      audioBlob.type.includes('ogg') ? 'ogg' :
-                      audioBlob.type.includes('flac') ? 'flac' :
-                      audioBlob.type.includes('aac') ? 'aac' : 'webm'
-    const filename = `recording_${id}.${extension}`
-    const filePath = 'recordings/' + filename
-    await createRecordMedia(filePath, new Uint8Array(await audioBlob.arrayBuffer()))
-    return filePath
-  }
-  
-  // 后台处理识别
-  const processTranscription = async (
-    audioBlob: Blob,
-    queueId: string,
-    tagId: number,
-  ) => {
+  const queueRecording = async (recording: RecordingInput) => {
+    const { audio, scope: { signal } } = recording
+    if (!audio.size) throw new Error(t('recording.noAudioData'))
+    const tagId = await getDefaultRecordSaveTagId()
+    if (signal.aborted) return
+    const queueId = crypto.randomUUID()
+    addQueue({ queueId, tagId, type: 'recording', progress: t('recording.processing'), startTime: Date.now() })
     try {
-      // 先验证 Blob 是否有效
-      if (!audioBlob || audioBlob.size === 0) {
-        throw new Error('音频数据为空')
-      }
-      
-      // 保存音频文件
-      const audioPath = await saveAudioFile(audioBlob)
-      
-      const { sttModel } = useSettingStore.getState()
+      const audioPath = await saveRecordingFile(audio, signal)
+      const { sttModel, speechToTextMode } = useSettingStore.getState()
       let transcription = ''
       if (sttModel) {
         try {
-          transcription = await transcribeRecording(audioBlob)
-        } catch {
-          toast({ title: t('recording.transcriptionError'), description: t('recording.pendingTranscription') })
+          const mode = speechToTextMode === 'local' ? 'local' : recording.mode
+          transcription = await transcribeRecording({ ...recording, mode })
+        } catch (error) {
+          signal.throwIfAborted()
+          toast({
+            title: t('recording.transcriptionError'),
+            description: error instanceof TranscriptionUnavailable ? t(`recording.${error.reason}`) : t('recording.pendingTranscription'),
+          })
         }
       }
+      signal.throwIfAborted()
       const result = await insertMark({
         tagId,
         type: 'recording',
         desc: transcription.trim().slice(0, 100) || t(sttModel ? 'recording.pendingTranscription' : 'recording.pendingModelConfiguration'),
         content: transcription,
         url: audioPath,
-      })
+      }, async () => signal.throwIfAborted())
+      signal.throwIfAborted()
       const markId = Number(result.lastInsertId || 0) || null
       
-      // 移除队列
-      removeQueue(queueId)
-
-      await completeRecord({
-        markId,
-        tagId,
-        typeLabel: t('record.mark.type.recording'),
-      })
-      
-      // 录制结束后不再显示提示
+      await completeRecord({ markId, tagId, typeLabel: t('record.mark.type.recording') })
     } catch (error) {
-      console.error('识别失败:', error)
-      
-      // 移除队列
+      if (!signal.aborted) throw error
+    } finally {
       removeQueue(queueId)
-      
+    }
+  }
+
+  const handleFileInputChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    event.target.value = ''
+    try {
+      await queueRecording({
+        audio: file,
+        mode: useSettingStore.getState().speechToTextMode,
+        scope: requireNoteGenScope(),
+      })
+    } catch (error) {
       toast({
         title: t('recording.error'),
         description: error instanceof Error ? error.message : t('recording.transcriptionError'),
@@ -181,39 +149,10 @@ export function ControlRecording() {
       })
     }
   }
-  
-  const handleFileInputChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
 
-    try {
-      // 创建队列ID
-      const queueId = `recording-${Date.now()}`
-      const tagId = await getDefaultRecordSaveTagId()
-      
-      // 添加到队列中显示识别中的状态
-      addQueue({
-        queueId,
-        tagId,
-        type: 'recording',
-        progress: t('recording.processing'),
-        startTime: Date.now()
-      })
-      
-      // 后台异步识别（File 对象就是 Blob，直接传递）
-      processTranscription(file, queueId, tagId)
-      
-      // 重置 input
-      event.target.value = ''
-    } catch (error) {
-      console.error('文件处理失败:', error)
-      toast({
-        title: t('recording.error'),
-        description: error instanceof Error ? error.message : '文件处理失败',
-        variant: 'destructive'
-      })
-    }
-  }
+  useEffect(() => () => {
+    if (clickTimer.current) clearTimeout(clickTimer.current)
+  }, [])
 
   // 处理点击事件（单击录音，双击选择文件）
   const handleClick = () => {

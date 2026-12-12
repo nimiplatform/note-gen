@@ -1,17 +1,12 @@
 import useSettingStore from '@/stores/setting'
-import { resolvePreferredSpeechEngine } from '@/lib/speech/runtime.ts'
-import type { SpeechTask } from '@/lib/speech/types.ts'
-import { NO_TRANSCRIPTION_MESSAGE } from '@/lib/speech/transcription-fallback.ts'
+import { resolveSpeechEngine } from '@/lib/speech/resolver.ts'
+import { getSpeechCapabilities } from '@/lib/speech/capabilities.ts'
 import { requireNoteGenScope } from '@/lib/nimi/session'
 import { NOTEGEN_SLOT_IDS } from '@/lib/nimi/slots'
 import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app'
-import {
-  extractNimiRuntimeSpeechSynthesisOutput,
-  extractNimiRuntimeSpeechTranscriptionOutput,
-} from '@nimiplatform/sdk/features/generation'
+import { extractNimiRuntimeSpeechSynthesisOutput } from '@nimiplatform/sdk/features/generation'
 import { observeNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime'
 import { ScenarioType } from '@nimiplatform/sdk/runtime/generated'
-import { convertToWav } from './audio-converter'
 
 /**
  * 使用浏览器原生语音合成API进行朗读
@@ -73,17 +68,6 @@ export interface AudioSpeechRequest {
 
 export interface AudioSpeechResponse {
   audio: ArrayBuffer
-}
-
-export function resolveCurrentSpeechEngine(task: SpeechTask) {
-  const { audioModel, sttModel, textToSpeechMode, speechToTextMode } = useSettingStore.getState()
-
-  return resolvePreferredSpeechEngine(task, {
-    audioModel,
-    sttModel,
-    textToSpeechMode,
-    speechToTextMode,
-  })
 }
 
 /**
@@ -234,7 +218,8 @@ export async function textToSpeechAndPlay(
     throw new Error('文本内容为空')
   }
 
-  const resolution = resolveCurrentSpeechEngine('tts')
+  const { audioModel, textToSpeechMode } = useSettingStore.getState()
+  const resolution = resolveSpeechEngine(textToSpeechMode, getSpeechCapabilities({ audioModel }))
 
   if (!resolution.available) {
     throw new Error('当前朗读模式不可用，请检查本地语音支持或模型配置')
@@ -312,54 +297,4 @@ export function stopCurrentAudio(): void {
  */
 export function getCurrentAudioPlayingState(): boolean {
   return currentAudioController?.getIsPlaying() ?? false
-}
-
-/**
- * 语音转文本请求接口
- */
-export interface AudioTranscriptionRequest {
-  file: Blob
-  model: string
-}
-
-/**
- * 语音转文本响应接口
- */
-export interface AudioTranscriptionResponse {
-  text: string
-}
-
-export { NO_TRANSCRIPTION_MESSAGE }
-
-export async function transcribeRecording(audioBlob: Blob): Promise<string> {
-  return fetchAudioTranscription(audioBlob)
-}
-
-export async function fetchAudioTranscription(audioBlob: Blob): Promise<string> {
-  const scope = requireNoteGenScope()
-  const selection = { slotId: NOTEGEN_SLOT_IDS.transcribe } as const
-  const wav = audioBlob.type === 'audio/wav' ? audioBlob : await convertToWav(audioBlob)
-  if (wav.type !== 'audio/wav') throw new Error('The recording could not be converted to WAV.')
-  scope.signal.throwIfAborted()
-  const { artifactId } = await scope.client.ai.artifacts.uploadStream({
-    mimeType: 'audio/wav',
-    body: new Uint8Array(await wav.arrayBuffer()),
-    signal: scope.signal,
-  })
-  scope.signal.throwIfAborted()
-  const submitted = await scope.client.ai.scenarioJobs.submit({
-    type: 'speech-transcribe', language: '', prompt: '', responseFormat: '',
-    mimeType: 'audio/wav', inputs: [{ role: 'source', ref: { artifactId }, mediaKind: 'audio' }],
-  }, { selection })
-  const observed = await observeNimiRuntimeScenarioJob({
-    ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { selection }),
-    jobId: submitted.job.jobId,
-    scenarioType: ScenarioType.SPEECH_TRANSCRIBE,
-    signal: scope.signal,
-    cancelSignal: scope.signal,
-    abortReason: 'NoteGen session ended',
-  })
-  scope.signal.throwIfAborted()
-  const extracted = extractNimiRuntimeSpeechTranscriptionOutput(observed.output)
-  return extracted.transcription?.text ?? extracted.text
 }

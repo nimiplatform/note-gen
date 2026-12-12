@@ -13,7 +13,7 @@ export function ModelSelector() {
   return (
     <DrawerClose asChild>
       <ChatToolItem icon={BotMessageSquare} title={t('title')} description={t('description')} value={selected}
-        onClick={() => getNimiShell()?.openModelDrawer('main')} />
+        onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })} />
     </DrawerClose>
   )
 }
