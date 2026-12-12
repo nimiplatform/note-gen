@@ -382,7 +382,6 @@ function MobileRecordDetailEditor({
       if (!await flushPending()) return
       const imagePath = getMarkLocalAssetPath(draft)
       const result = await recognizeImageWithFallback({
-        imagePath,
         base64: await getRecognitionImage(draft, imagePath),
       })
       if (!activeRef.current) return

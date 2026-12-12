@@ -7,30 +7,48 @@ import type {
   NimiLocalAppTextTurnSpecInput,
 } from '@nimiplatform/sdk/app'
 import { requireNoteGenScope } from './session'
+import { uploadNoteImage } from './image'
 import { NOTEGEN_SLOT_IDS } from './slots'
 import type { OpenAICompatibleClient } from '@/lib/nimi/chat-types'
 
 type Request = OpenAI.Chat.ChatCompletionCreateParams
 type Chunk = OpenAI.Chat.Completions.ChatCompletionChunk
 
-function turnSpecInput(body: Request): NimiLocalAppTextTurnSpecInput {
+async function turnSpecInput(
+  body: Request,
+  scope: ReturnType<typeof requireNoteGenScope>,
+  signal: AbortSignal,
+): Promise<NimiLocalAppTextTurnSpecInput> {
   const calls = new Map<string, string>()
-  const messages: NimiLocalAppTextMessage[] = body.messages.map(message => {
+  async function convert(message: Request['messages'][number]): Promise<NimiLocalAppTextMessage> {
     const role = message.role
     if (role === 'tool') {
       const toolName = calls.get(message.tool_call_id)
       if (!toolName || typeof message.content !== 'string') throw new Error('The tool reply has no matching call or text.')
-      return { role: 'user', text: '', turnItems: [{ type: 'tool-result', toolResult: {
+      return { role: 'assistant', text: '', turnItems: [{ type: 'tool-result', toolResult: {
         toolCallId: message.tool_call_id, toolName, result: message.content,
       } }] }
     }
     if (role === 'function') throw new Error('NoteGen requires named tool calls.')
-    const text = typeof message.content === 'string' ? message.content : ''
-    const parts = Array.isArray(message.content) ? message.content.map(part => {
-      if (part.type === 'text') return { type: 'text' as const, text: part.text }
-      if (part.type === 'image_url') return { type: 'image-url' as const, url: part.image_url.url }
-      throw new Error('Unsupported content in a NoteGen text turn: ' + part.type)
-    }) : undefined
+    if (role === 'user' && Array.isArray(message.content)) {
+      const parts = []
+      for (const part of message.content) {
+        if (part.type === 'text') {
+          if (part.text) parts.push({ type: 'text' as const, text: part.text })
+        } else if (part.type === 'image_url') {
+          const url = part.image_url.url
+          if (url.startsWith('data:')) {
+            const image = await fetch(url, { signal }).then(response => response.blob())
+            parts.push(await uploadNoteImage(scope, image, signal))
+          } else {
+            parts.push({ type: 'image-url' as const, url })
+          }
+        } else throw new Error('Unsupported content in a NoteGen text turn: ' + part.type)
+      }
+      return { role, text: '', parts }
+    }
+    const text = typeof message.content === 'string' ? message.content
+      : message.content?.map(part => part.type === 'text' ? part.text : '').join('') ?? ''
     if (role === 'assistant' && message.tool_calls?.length) {
       const turnItems = message.tool_calls.map(call => {
         calls.set(call.id, call.function.name)
@@ -42,10 +60,19 @@ function turnSpecInput(body: Request): NimiLocalAppTextTurnSpecInput {
       const continuity = details.filter(detail => detail?.type === 'reasoning-continuity').map(detail => ({
         type: 'output' as const, output: { type: 'reasoning-continuity' as const, carrier: detail.carrier },
       }))
-      return { role, text, turnItems: [...continuity, ...turnItems] }
+      return { role, text: '', turnItems: [
+        ...continuity,
+        ...(text ? [{ type: 'output' as const, output: { type: 'text' as const, text } }] : []),
+        ...turnItems,
+      ] }
     }
-    return { role: role === 'developer' ? 'system' : role, text, ...(parts ? { parts } : {}) }
-  })
+    return { role: role === 'developer' ? 'system' : role, text }
+  }
+  const messages: NimiLocalAppTextMessage[] = []
+  for (const message of body.messages) {
+    signal.throwIfAborted()
+    messages.push(await convert(message))
+  }
   const tools = body.tools?.map(tool => ({ type: 'function' as const, name: tool.function.name,
     description: tool.function.description, inputSchema: JSON.parse(JSON.stringify(tool.function.parameters ?? {})) }))
   const choice = body.tool_choice
@@ -74,7 +101,8 @@ export function createNoteGenChatClient(
   const create = async (body: Request, options?: { signal?: AbortSignal }) => {
     const signal = options?.signal ? AbortSignal.any([scope.signal, options.signal]) : scope.signal
     signal.throwIfAborted()
-    const base = turnSpecInput(body)
+    const base = await turnSpecInput(body, scope, signal)
+    signal.throwIfAborted()
     const reasoning: NimiLocalAppTextTurnSpecInput['reasoning'] = effort === 'none' ? { activation: 'disabled' } :
       effort ? { activation: 'required', effort: effort === 'max' ? 'maximum' : effort } : undefined
     const spec: NimiLocalAppTextTurnSpecInput = { ...base, ...(reasoning ? { reasoning } : {}) }

@@ -52,6 +52,12 @@ ai_slots:
     capability_contract: audio.transcribe
     label: Transcription Model
     description: Convert voice recordings into Markdown text.
+  - slot_id: ocr
+    capability_contract: document.ocr
+    label: Read text in images
+    description: Extract text from pictures and screenshots with a model on this computer.
+    local_only: true
+    required: false
   - slot_id: speech
     capability_contract: audio.synthesize
     label: Speech Model

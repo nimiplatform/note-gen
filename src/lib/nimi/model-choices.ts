@@ -1,7 +1,7 @@
 import type { NimiShellElement } from '@nimiplatform/app-shell'
 import { NOTEGEN_SLOT_IDS, type NoteGenSlotId } from './slots.ts'
 
-// The shell already observes all five slots. Execution still resolves the
+// The shell already observes the declared slots. Execution still resolves the
 // effective selection and its revision when the user starts a task.
 export function readNimiModelChoices(shell: Pick<NimiShellElement, 'getSlotState'> | null) {
   function configured(id: NoteGenSlotId) {

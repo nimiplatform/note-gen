@@ -168,7 +168,6 @@ export function DesktopScreenshotBridge({ ready }: { ready: boolean }) {
       if (enableRecognition) {
         try {
           const result = await recognizeImageWithFallback({
-            imagePath: `${SCREENSHOT_DIR}/${filename}`,
             base64: `data:image/png;base64,${bytesToBase64(bytes)}`,
             shouldGenerateDescription,
             onProgress: stage => {

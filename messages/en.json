@@ -3096,25 +3096,18 @@
     },
     "imageMethod": {
       "title": "Image Recognition",
-      "desc": "Images are recognized with system OCR by default. If a VLM is configured, it is tried first and falls back to OCR on failure.",
+      "desc": "Store pictures as they are or recognize their contents when you add them to a note.",
       "enable": {
         "title": "Enable Image Recognition",
         "desc": "When enabled, images will be automatically recognized during screenshot and image recording. When disabled, image recognition will be skipped."
       },
       "ocr": {
-        "title": "System OCR",
-        "desc": "Uses the OCR capability provided by the current system by default.",
-        "noProviders": "No built-in OCR engine for this platform",
-        "unknownVersion": "Unknown version",
-        "ready": "Available",
-        "unavailable": "Unavailable",
-        "provider": "Current engine"
+        "title": "Local text recognition",
+        "desc": "Read text from images on your PC. Choose a local OCR model to use this option."
       },
       "vlm": {
-        "title": "VLM Enhancement (Optional)",
-        "desc": "After selecting a visual language model, images are recognized with VLM first. If the model is unavailable, fails, or returns no content, the app still falls back to system OCR.",
-        "noModel": "No model by default",
-        "clearModel": "Clear VLM model"
+        "title": "Image descriptions",
+        "desc": "An image-capable chat model can describe pictures. A cloud model receives the image."
       }
     },
     "backup": {

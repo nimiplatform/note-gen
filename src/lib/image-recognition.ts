@@ -1,6 +1,6 @@
 import { fetchAiDesc, fetchAiDescByImage } from '@/lib/ai/description'
 import { getAISettings } from '@/lib/ai/utils'
-import ocr from '@/lib/ocr'
+import { recognizeImageBlob } from '@/lib/ocr'
 
 export type ImageRecognitionStage = 'vlm' | 'ocr' | 'description'
 
@@ -11,7 +11,6 @@ export interface ImageRecognitionResult {
 }
 
 interface RecognizeImageOptions {
-  imagePath?: string | null
   base64?: string | null
   prompt?: string
   maxTokens?: number
@@ -29,11 +28,11 @@ async function tryRecognizeWithVlm(
 }
 
 async function recognizeWithOcr(
-  imagePath?: string | null,
+  image?: string | null,
   shouldGenerateDescription = false,
   onProgress?: (stage: ImageRecognitionStage) => void
 ): Promise<ImageRecognitionResult> {
-  if (!imagePath) {
+  if (!image?.startsWith('data:image/')) {
     return {
       content: '',
       desc: '',
@@ -42,7 +41,9 @@ async function recognizeWithOcr(
   }
 
   onProgress?.('ocr')
-  const content = await ocr(imagePath) || ''
+  const blob = await fetch(image).then(response => response.blob())
+  const content = await recognizeImageBlob(blob)
+  if (!content.trim()) return { content: '', desc: '', method: 'none' }
   let desc = content
 
   if (shouldGenerateDescription && content.trim()) {
@@ -58,7 +59,6 @@ async function recognizeWithOcr(
 }
 
 export async function recognizeImageWithFallback({
-  imagePath,
   base64,
   prompt,
   maxTokens,
@@ -83,5 +83,5 @@ export async function recognizeImageWithFallback({
     console.warn('VLM image recognition failed, falling back to OCR:', error)
   }
 
-  return recognizeWithOcr(imagePath, shouldGenerateDescription, onProgress)
+  return recognizeWithOcr(base64, shouldGenerateDescription, onProgress)
 }

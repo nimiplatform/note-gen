@@ -267,7 +267,6 @@ async function recognizeSelectionImages(
         `${clip.clipId}-${index + 1}`
       )
       const recognition = await recognizeImageWithFallback({
-        imagePath: cached.imagePath,
         base64: imageDataUrl(cached.bytes, cached.extension),
         shouldGenerateDescription: Boolean(primaryModel),
       })

@@ -77,7 +77,6 @@ export function Clipboard() {
     } else {
       const file = await readFile(`image/${queueId}.png`, { baseDir: BaseDirectory.AppData })
       const result = await recognizeImageWithFallback({
-        imagePath: `image/${queueId}.png`,
         base64: `data:image/png;base64,${Buffer.from(file).toString('base64')}`,
         shouldGenerateDescription: Boolean(primaryModel),
         onProgress: (stage) => {

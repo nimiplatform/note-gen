@@ -239,7 +239,6 @@ export function ControlImage() {
         desc = ''
       } else {
         const result = await recognizeImageWithFallback({
-          imagePath: `image/${filename}`,
           base64: bytesToDataUrl(fileData, ext),
           shouldGenerateDescription: Boolean(primaryModel),
           onProgress: (stage) => {
@@ -314,7 +313,6 @@ export function ControlImage() {
         desc = ''
       } else {
         const result = await recognizeImageWithFallback({
-          imagePath: `image/${filename}`,
           base64: bytesToDataUrl(fileData, ext),
           shouldGenerateDescription: Boolean(primaryModel),
           onProgress: (stage) => {

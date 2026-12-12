@@ -245,29 +245,6 @@ async function normalizeImage(
   }
 }
 
-async function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return await promise
-  throwIfAborted(signal)
-  return await new Promise<T>((resolve, reject) => {
-    const handleAbort = () => {
-      cleanup()
-      reject(abortError())
-    }
-    const cleanup = () => signal.removeEventListener('abort', handleAbort)
-    signal.addEventListener('abort', handleAbort, { once: true })
-    promise.then(
-      value => {
-        cleanup()
-        resolve(value)
-      },
-      error => {
-        cleanup()
-        reject(error)
-      }
-    )
-  })
-}
-
 function classifyImageAnalysisError(error: unknown): {
   code: ChatImageAnalysisErrorCode
   message: string
@@ -400,7 +377,7 @@ async function analyzeImage(
     let ocrFailed = false
     const ocrPromise = cachedOcr?.ocrText !== undefined
       ? Promise.resolve(cachedOcr.ocrText || '')
-      : raceWithAbort(recognizeImageBlob(normalized.blob), signal).catch((error) => {
+      : recognizeImageBlob(normalized.blob, signal).catch((error) => {
           if (signal?.aborted) throw error
           ocrFailed = true
           console.warn('Chat image OCR failed:', classifyImageAnalysisError(error))
@@ -739,7 +716,7 @@ export async function inspectChatImage(
   const normalized = await normalizeImage(attachment, signal, crop)
   let visualFailure: ReturnType<typeof classifyImageAnalysisError> | undefined
   const [ocrText, visualAnalysis] = await Promise.all([
-    raceWithAbort(recognizeImageBlob(normalized.blob), signal).catch((error) => {
+    recognizeImageBlob(normalized.blob, signal).catch((error) => {
       if (signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error
       return ''
     }),

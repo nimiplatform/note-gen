@@ -85,7 +85,6 @@ export function ChatClipboard({chat}: { chat: Chat }) {
     } else {
       const file = await readFile(toPath, { baseDir: BaseDirectory.AppData })
       const result = await recognizeImageWithFallback({
-        imagePath: toPath,
         base64: `data:image/png;base64,${Buffer.from(file).toString('base64')}`,
         shouldGenerateDescription: Boolean(primaryModel),
         onProgress: (stage) => {

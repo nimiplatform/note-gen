@@ -668,7 +668,6 @@ function RecordDetailBody({
       const file = getMarkLocalAssetPath(mark)
       const bytes = file ? await readFile(file, { baseDir: BaseDirectory.AppData }) : null
       const result = await recognizeImageWithFallback({
-        imagePath: file,
         base64: bytes ? `data:${getImageMimeType(mark.url)};base64,${bytesToBase64(bytes)}` : mark.url,
         shouldGenerateDescription: Boolean(primaryModel),
         onProgress: setRecognitionStage,

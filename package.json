@@ -20,7 +20,7 @@
     "dev:web-renderer": "vite --config vite.web.config.ts",
     "build:web": "vite build --config vite.web.config.ts --mode web",
     "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
-    "test:app": "node --test \"src/**/*.spec.mjs\" && tsx --test tests/nimi-note-storage.spec.ts",
+    "test:app": "node --test \"src/**/*.spec.mjs\" && tsx --test tests/nimi-note-storage.spec.ts tests/nimi-media.spec.ts",
     "build:electron:production": "pnpm run build && pnpm run build:electron && node scripts/package-electron-production.mjs",
     "postinstall": "install-electron --no",
     "dev:shell": "nimi-app dev",

@@ -8,6 +8,7 @@ export const NOTEGEN_SLOT_IDS = {
   rerank: 'rerank',
   transcribe: 'transcribe',
   speech: 'speech',
+  ocr: 'ocr',
 } as const
 
 export type NoteGenSlotId = (typeof NOTEGEN_SLOT_IDS)[keyof typeof NOTEGEN_SLOT_IDS]

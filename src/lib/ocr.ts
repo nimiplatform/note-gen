@@ -1,72 +1,50 @@
-import { BaseDirectory, exists, mkdir, remove, writeFile } from '@tauri-apps/plugin-fs'
+import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app'
+import { observeNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime'
+import { ScenarioType } from '@nimiplatform/sdk/runtime/generated'
+import { uploadNoteImage } from './nimi/image'
+import { requireNoteGenScope } from './nimi/session'
+import { NOTEGEN_SLOT_IDS } from './nimi/slots'
 
-import {
-  getActiveOcrProvider,
-  runInstalledOcrProvider,
-} from '@/lib/ocr-packages'
+export async function recognizeImageBlob(blob: Blob, request?: AbortSignal): Promise<string> {
+  const scope = requireNoteGenScope()
+  const signal = request ? AbortSignal.any([scope.signal, request]) : scope.signal
+  signal.throwIfAborted()
+  const slotId = NOTEGEN_SLOT_IDS.ocr
+  const snapshot = await scope.client.aiConfig.get({ slotId })
+  signal.throwIfAborted()
+  const selected = snapshot.effectiveSelections.find(item => item.capabilityContract === 'document.ocr')
+  if (selected?.state !== 'ready' || selected.resource?.oneofKind !== 'local') return ''
 
-const DEFAULT_OCR_TIMEOUT_MS = 30000
-const OCR_TEMP_DIR = 'temp_ocr'
-const DEFAULT_OCR_LANGUAGES = ['zh-Hans', 'zh-Hant', 'en-US', 'ja-JP', 'ko-KR']
-
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timeoutId: ReturnType<typeof setTimeout> | undefined
-
-  const timeoutPromise = new Promise<T>((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error('OCR 识别超时')), timeoutMs)
+  const { ai } = scope.client
+  const { artifactId } = await uploadNoteImage(scope, blob, signal)
+  const options = {
+    routePolicy: 'local-only' as const,
+    selection: {
+      slotId,
+      ...(snapshot.revision !== '0' && { expectedRevision: snapshot.revision }),
+    },
+  }
+  const { job } = await ai.scenarioJobs.submit({
+    type: 'document-ocr', imageArtifactId: artifactId, languages: [],
+  }, options)
+  const { documentOcr } = await observeNimiRuntimeScenarioJob({
+    ai: createNimiLocalAppRuntimeScenarioJobClient(ai, options),
+    jobId: job.jobId,
+    scenarioType: ScenarioType.DOCUMENT_OCR,
+    signal,
+    cancelSignal: signal,
+    abortReason: 'NoteGen image recognition cancelled',
   })
+  signal.throwIfAborted()
+  if (documentOcr?.imageArtifactId !== artifactId) throw new Error('Text recognition returned a different image.')
 
-  try {
-    return await Promise.race([promise, timeoutPromise])
-  } finally {
-    if (timeoutId) {
-      clearTimeout(timeoutId)
-    }
+  const lines: string[][] = []
+  let previous = ''
+  for (const word of documentOcr.words) {
+    const line = word.blockIndex + '/' + word.lineIndex
+    if (line !== previous) lines.push([])
+    lines[lines.length - 1].push(word.text)
+    previous = line
   }
-}
-
-async function ensureOcrTempDir(): Promise<void> {
-  if (!(await exists(OCR_TEMP_DIR, { baseDir: BaseDirectory.AppData }))) {
-    await mkdir(OCR_TEMP_DIR, { baseDir: BaseDirectory.AppData, recursive: true })
-  }
-}
-
-async function recognizeImagePath(path: string, timeoutMs = DEFAULT_OCR_TIMEOUT_MS): Promise<string> {
-  const activeProvider = await getActiveOcrProvider()
-
-  if (!activeProvider) {
-    throw new Error('当前平台暂无内置 OCR 引擎')
-  }
-
-  return withTimeout(runInstalledOcrProvider({
-    providerId: activeProvider.id,
-    imagePath: path,
-    languages: DEFAULT_OCR_LANGUAGES,
-  }), timeoutMs)
-}
-
-export async function recognizeImageBlob(
-  blob: Blob,
-  timeoutMs = DEFAULT_OCR_TIMEOUT_MS
-): Promise<string> {
-  await ensureOcrTempDir()
-
-  const filePath = `${OCR_TEMP_DIR}/${crypto.randomUUID()}.png`
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  await writeFile(filePath, bytes, { baseDir: BaseDirectory.AppData })
-
-  try {
-    return await recognizeImagePath(filePath, timeoutMs)
-  } finally {
-    await remove(filePath, { baseDir: BaseDirectory.AppData }).catch(() => undefined)
-  }
-}
-
-export default async function ocr(path: string): Promise<string> {
-  try {
-    return await recognizeImagePath(path)
-  } catch (error) {
-    console.warn('OCR recognition failed:', error)
-    return ''
-  }
+  return lines.map(words => words.join(' ')).join('\n')
 }

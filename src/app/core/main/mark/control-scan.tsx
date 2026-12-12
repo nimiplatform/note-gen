@@ -303,7 +303,6 @@ export function ControlScan() {
     try {
       if (enableImageRecognition) {
         const result = await recognizeImageWithFallback({
-          imagePath: `${SCREENSHOT_DIR}/${filename}`,
           base64: `data:image/png;base64,${bytesToBase64(bytes)}`,
           shouldGenerateDescription: Boolean(primaryModel),
           onProgress: (stage) => {

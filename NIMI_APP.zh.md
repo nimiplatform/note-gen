@@ -12,4 +12,4 @@
 
 Markdown 文件和附件保存在主电脑的工作区，默认是 NoteGen 桌面配置目录下的 `article` 文件夹。可在电脑上改选其他文件夹。记录与对话保存在桌面配置目录下的 `note.db` 数据库中，可在桌面版查看。网页版通过电脑上的 NoteGen 读写获得授权的 Markdown 笔记。Nimi 按当前账号和应用登记保存偏好。备份时请同时保留工作区和对应的应用配置目录。
 
-截图 OCR、外部同步和原生插件仍在迁移。NoteGen 由 codexu 和贡献者开发，使用 GNU GPL v3 许可证。[帮助与问题反馈](https://github.com/nimiplatform/note-gen/issues)。
+要提取图片中的文字，请选择本机文字识别模型。文字识别在主电脑运行。图片描述和摘要还可能将图片或识别文字发送给所选对话模型。系统截图、外部同步和原生插件仍在迁移。NoteGen 由 codexu 和贡献者开发，使用 GNU GPL v3 许可证。[帮助与问题反馈](https://github.com/nimiplatform/note-gen/issues)。
