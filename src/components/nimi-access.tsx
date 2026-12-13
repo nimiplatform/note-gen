@@ -18,6 +18,15 @@ import { useTheme } from 'next-themes'
 import { useI18n } from '@/hooks/useI18n'
 import useSettingStore from '@/stores/setting'
 
+const chineseSlotLabels: Record<string, string> = {
+  main: '写作与对话',
+  embed: '文本嵌入',
+  rerank: '搜索结果重排',
+  transcribe: '语音转写',
+  ocr: '图片文字识别',
+  speech: '语音合成',
+}
+
 const isWebCarrier = Boolean(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG)
 const NimiDesktopChrome = isWebCarrier
   ? null
@@ -98,6 +107,15 @@ function ActiveSessionContent({ session, language, children }: {
   children: ReactNode
 }) {
   const snapshot = useSessionSnapshot(session)
+
+  useEffect(() => {
+    const shell = getNimiShell()
+    const slots = shell?.bootstrap.aiSlots
+    if (!shell || !slots) return
+    shell.setDeclaredSlots(language === 'zh'
+      ? slots.map(slot => ({ ...slot, label: chineseSlotLabels[slot.slotId] ?? slot.label }))
+      : slots)
+  }, [session, language])
 
   if (isWebCarrier) {
     const viewKey = snapshot.webView?.viewKey

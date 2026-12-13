@@ -2,7 +2,7 @@ import { readNimiModelChoices } from '@/lib/nimi/model-choices'
 import { Store } from '@/lib/nimi/preferences'
 import { emit } from '@tauri-apps/api/event'
 import { create } from 'zustand'
-import { getVersion } from '@tauri-apps/api/app'
+import { version as noteGenVersion } from '../../package.json'
 import { AiConfig } from '@/app/core/setting/config'
 import { GitlabInstanceType } from '@/lib/sync/gitlab.types'
 import { GiteaInstanceType } from '@/lib/sync/gitea.types'
@@ -139,7 +139,6 @@ interface SettingState {
   initSettingData: (options?: { hydrateOnly?: boolean }) => Promise<void>
 
   version: string
-  setVersion: () => Promise<void>
 
   autoUpdate: boolean
   setAutoUpdate: (autoUpdate: boolean) => void
@@ -637,7 +636,6 @@ const useSettingStore = create<SettingState>((set, get) => ({
       settingAutoSyncReady = true
       return
     }
-    await get().setVersion()
 
     const legacyAutoDataSyncEnabled = await store.get<boolean>('autoDataSyncEnabled')
     if (await store.get<boolean>('autoRecordSyncEnabled') === undefined) {
@@ -883,11 +881,7 @@ const useSettingStore = create<SettingState>((set, get) => ({
     settingAutoSyncReady = true
   }),
 
-  version: '',
-  setVersion: async () => {
-    const version = await getVersion()
-    set({ version })
-  },
+  version: noteGenVersion,
 
   autoUpdate: true,
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),

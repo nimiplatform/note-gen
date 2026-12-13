@@ -42,6 +42,17 @@ const nextConfig: NextConfig = {
         }
       : {}),
   },
+  webpack(config, { dev, isServer }) {
+    if (dev && !isServer) {
+      // Keep large startup bundles from being truncated during local Electron development.
+      config.optimization.splitChunks = {
+        chunks: (chunk: { name?: string }) => /^app\/(?:core\/)?(?:layout|main\/page)$/.test(chunk.name ?? ''),
+        maxSize: 1024 * 1024,
+        cacheGroups: { default: false, defaultVendors: false },
+      };
+    }
+    return config;
+  },
   devIndicators: false,
 };
 

@@ -386,12 +386,15 @@ export default function RootLayout({
         stopWiki = cleanupWiki
         stopManagedBackup = initManagedBackupRuntime()
 
-        void initShortcut().catch((error) => console.error('Failed to initialize global shortcuts:', error))
+        if (isTauri()) void initShortcut().catch((error) => console.error('Failed to initialize global shortcuts:', error))
         initEditorShortcuts()
         await initVectorDb()
         if (cancelled) return
         await useArticleStore.getState().initVectorIndexedFiles()
         if (cancelled) return
+
+        void initMcp()
+        if (!isTauri()) return
 
         const cleanupQuickRecord = await initQuickRecordText()
         if (cancelled) {
@@ -400,8 +403,6 @@ export default function RootLayout({
         }
         stopQuickRecord = cleanupQuickRecord
         initShowWindow()
-        initMcp()
-
         await initUpdateStore()
         if (cancelled) return
         checkForUpdates()

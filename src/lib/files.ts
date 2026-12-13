@@ -1,6 +1,6 @@
-import { readDir, stat, BaseDirectory, DirEntry } from "@tauri-apps/plugin-fs";
+import { stat, BaseDirectory, type DirEntry } from "@tauri-apps/plugin-fs";
 import { getFilePathOptions, getWorkspacePath } from "./workspace";
-import { join } from "@tauri-apps/api/path";
+import { join, readDir } from "./nimi/workspace-files";
 
 export interface MarkdownFile {
   name: string;
