@@ -1,5 +1,7 @@
 # NoteGen 0.40.1 for Nimi
 
-Development port of NoteGen 0.40.1. The desktop edition opens Markdown notes and stores records in its own profile. Model settings include text generation, embeddings, document reranking, speech recognition and synthesis. The Web companion connects to an admitted primary-PC workspace.
+- Edit Markdown notes on your PC. Connect the Web companion to open a note from that workspace and save changes with your approval.
+- Choose separate models for writing, search, reranking, transcription, screenshot text recognition and reading aloud. Switching models keeps your current draft.
+- In Records, choose **Import screenshot file** to recognize text locally. Prepare the document recognition components in Nimi Home first.
 
-The Nimi edition is under development. See the App introduction for supported tasks and current limitations.
+If you select a cloud model for writing or speech, the content you submit goes to that service. Review transcribed and recognized text before using it in a note.
