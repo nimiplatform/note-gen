@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl"
 import useMarkStore from "@/stores/mark"
 import { OrganizeNotes, type OrganizeNotesHandle } from "./organize-notes"
 import { useEffect, useRef } from "react"
+import { isTauri } from '@tauri-apps/api/core'
+import { ControlImage } from './control-image'
 import { MarkFilterPopover } from "./mark-filter-popover"
 import { MarkMoreMenu } from "./mark-more-menu"
 import emitter from "@/lib/emitter"
@@ -55,6 +57,7 @@ export function MarkActions() {
           side="bottom"
         />
       )}
+      {!trashState && !isTauri() && <ControlImage kind="scan" />}
       <MarkFilterPopover />
       {(!trashState || practicingOrganize) && (
         <TooltipButton

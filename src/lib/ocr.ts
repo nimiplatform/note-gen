@@ -5,6 +5,9 @@ import { uploadNoteImage } from './nimi/image'
 import { requireNoteGenScope } from './nimi/session'
 import { NOTEGEN_SLOT_IDS } from './nimi/slots'
 
+// Preserve NoteGen's recognition languages independently of the interface language.
+const recognitionLanguages = ['chi_sim', 'chi_tra', 'eng', 'jpn', 'kor'] as const
+
 export async function recognizeImageBlob(blob: Blob, request?: AbortSignal): Promise<string> {
   const scope = requireNoteGenScope()
   const signal = request ? AbortSignal.any([scope.signal, request]) : scope.signal
@@ -25,7 +28,7 @@ export async function recognizeImageBlob(blob: Blob, request?: AbortSignal): Pro
     },
   }
   const { job } = await ai.scenarioJobs.submit({
-    type: 'document-ocr', imageArtifactId: artifactId, languages: [],
+    type: 'document-ocr', imageArtifactId: artifactId, languages: recognitionLanguages,
   }, options)
   const { documentOcr } = await observeNimiRuntimeScenarioJob({
     ai: createNimiLocalAppRuntimeScenarioJobClient(ai, options),

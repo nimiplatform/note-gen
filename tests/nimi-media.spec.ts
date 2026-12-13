@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { NimiAppSession } from '@nimiplatform/app-shell'
-import { validateNimiLocalAppTextSpecInput } from '@nimiplatform/sdk/app'
+import { validateNimiLocalAppScenarioSpec, validateNimiLocalAppTextSpecInput } from '@nimiplatform/sdk/app'
 import { createNoteGenChatClient } from '../src/lib/nimi/chat'
 import useRecordingStore from '../src/stores/recording'
 import { bindNoteGenSession, requireNoteGenScope } from '../src/lib/nimi/session'
@@ -106,7 +106,11 @@ test('the SDK job observer returns local OCR lines for the requested image only'
     artifacts: { uploadStream: async () => ({ artifactId: 'note-1' }) },
     scenarioJobs: {
       submit: async (input: unknown, options: unknown) => {
-        assert.deepEqual(input, { type: 'document-ocr', imageArtifactId: 'note-1', languages: [] })
+        assert.deepEqual(validateNimiLocalAppScenarioSpec(input, false), {
+          type: 'document-ocr',
+          imageArtifactId: 'note-1',
+          languages: ['chi_sim', 'chi_tra', 'eng', 'jpn', 'kor'],
+        })
         assert.deepEqual(options, { routePolicy: 'local-only', selection: { slotId: 'ocr', expectedRevision: '4' } })
         return { job }
       },
