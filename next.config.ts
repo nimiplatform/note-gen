@@ -33,6 +33,10 @@ const nextConfig: NextConfig = {
     silenceDeprecations: ['legacy-js-api'],
   },
   reactStrictMode: false,
+  experimental: {
+    cpus: 1,
+    webpackMemoryOptimizations: true,
+  },
   turbopack: {
     ...(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG
       ? {

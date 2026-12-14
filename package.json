@@ -1,10 +1,10 @@
 {
   "name": "note-gen",
-  "version": "0.40.1",
+  "version": "0.40.2",
   "private": true,
   "scripts": {
     "dev": "nimi-app dev --shell electron",
-    "build": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && next build && pnpm build:prune-maps",
+    "build": "pnpm plugin-runtime:build && pnpm markdown-lexer:build && node --max-old-space-size=6144 node_modules/next/dist/bin/next build && pnpm build:prune-maps",
     "plugin-runtime:build": "esbuild src/lib/plugins/runtime/plugin-runtime.worker.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=public/plugin-runtime.js",
     "plugin-runtime:watch": "pnpm plugin-runtime:build --watch",
     "markdown-lexer:build": "esbuild src/app/core/main/editor/markdown/markdown-lexer-worker.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=public/markdown-lexer.js",

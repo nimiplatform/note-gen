@@ -1,4 +1,4 @@
-# NoteGen 0.40.1 for Nimi
+# NoteGen 0.40.2 for Nimi
 
 - Edit Markdown notes on your PC. Connect the Web companion to open a note from that workspace and save changes with your approval.
 - Choose separate models for writing, search, reranking, transcription, screenshot text recognition and reading aloud. Switching models keeps your current draft.
