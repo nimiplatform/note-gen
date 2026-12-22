@@ -17,14 +17,7 @@ import {
 } from '../src/lib/nimi/guest-draft'
 import { readNimiModelChoices } from '../src/lib/nimi/model-choices'
 import { bindNoteGenSession } from '../src/lib/nimi/session'
-import {
-  INITIAL_SHELL_VIEW_STATE,
-  reconcileSnapshotState,
-  reduceScopeChange,
-  resolveStableViewKey,
-  resolveWebCarrierMode,
-  REVOCATION_REASON_CODES,
-} from '../src/lib/nimi/session-lifecycle'
+import { resolveWebCarrierMode } from '../src/lib/nimi/session-lifecycle'
 import {
   abortWorkspaceTasks,
   getWorkspaceTaskEpoch,
@@ -41,6 +34,8 @@ function makeSnapshot(overrides: Partial<NimiAppSessionSnapshot> = {}): NimiAppS
     busy: 'none',
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: null,
     webView: null,
     ...overrides,
   }
@@ -55,242 +50,48 @@ function makeScope(viewKey: string, signal = new AbortController().signal, clien
   } as unknown as NimiAppScope
 }
 
-test('resolveStableViewKey keeps Hosted Web webView.viewKey distinct from scope.viewKey/identity.viewKey and handles Desktop webView: null consistently across same-tick state-change', () => {
-  // Hosted Web: identity.viewKey='identity-1', scope.viewKey='connection-1', webView.viewKey='web-1-1'
-  const webScope1 = makeScope('connection-1')
-  const webConnected1 = makeSnapshot({
-    identity: { status: 'signed-in', user: { displayName: 'Alice', accountId: 'acc-a' }, viewKey: 'identity-1', signal: webScope1.signal },
-    runtime: { status: 'connected', scope: webScope1 },
-    webView: { viewKey: 'web-1-1', scope: webScope1 },
+test('retaining a Web view stops tasks once and keeps private drafts until the admitted view changes', t => {
+  const identity = { status: 'signed-in' as const, user: null, viewKey: 'identity-a', signal: new AbortController().signal }
+  const active = (key: string, scope: NimiAppScope) => makeSnapshot({
+    identity, runtime: { status: 'connected', scope }, view: { viewKey: key, scope },
   })
-  assert.equal(resolveStableViewKey({ detailViewKey: 'web-1-1', snapshot: webConnected1, scope: webScope1 }), 'web-1-1')
-  // Even if detailViewKey is null, snapshot.webView.viewKey still wins over scope.viewKey ('connection-1')
-  assert.equal(resolveStableViewKey({ detailViewKey: null, snapshot: webConnected1, scope: webScope1 }), 'web-1-1')
-
-  const afterWebScopeChange = reduceScopeChange(INITIAL_SHELL_VIEW_STATE, {
-    scope: webScope1,
-    viewKey: 'web-1-1',
-    retained: false,
-    reason: 'connected',
-  }, webConnected1)
-  assert.deepEqual(afterWebScopeChange, {
-    state: { activeViewKey: 'web-1-1', revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: false,
-    shouldClearPrivateState: false,
-  })
-
-  // Same-tick nimi:state-change must agree on 'web-1-1' with zero spurious clear/abort
-  const afterWebSameTickState = reconcileSnapshotState(afterWebScopeChange.state, webConnected1)
-  assert.deepEqual(afterWebSameTickState, {
-    state: { activeViewKey: 'web-1-1', revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: false,
-    shouldClearPrivateState: false,
-  })
-
-  // Transient disconnect (retained: true) preserves 'web-1-1' and workspace mode
-  const retainedSnapshot = makeSnapshot({
-    identity: webConnected1.identity,
-    runtime: { status: 'recovering' },
-    webView: { viewKey: 'web-1-1', scope: null },
-  })
-  const afterTransient = reduceScopeChange(afterWebSameTickState.state, {
-    scope: null,
-    viewKey: 'web-1-1',
-    retained: true,
-    reason: 'transient-disconnect',
-  }, retainedSnapshot)
-  assert.deepEqual(afterTransient, {
-    state: { activeViewKey: 'web-1-1', revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: false,
-  })
-  assert.equal(resolveWebCarrierMode(retainedSnapshot, afterTransient.state), 'workspace')
-
-  // Reconnect arrives with a brand new scope.viewKey ('connection-2') under the SAME webView.viewKey ('web-1-1')
-  const webScope2 = makeScope('connection-2')
-  const webConnected2 = makeSnapshot({
-    identity: webConnected1.identity,
-    runtime: { status: 'connected', scope: webScope2 },
-    webView: { viewKey: 'web-1-1', scope: webScope2 },
-  })
-  const afterReconnect = reduceScopeChange(afterTransient.state, {
-    scope: webScope2,
-    viewKey: null,
-    retained: true,
-    reason: 'connected',
-  }, webConnected2)
-  assert.deepEqual(afterReconnect, {
-    state: { activeViewKey: 'web-1-1', revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: false,
-    shouldClearPrivateState: false,
-  })
-  const afterReconnectState = reconcileSnapshotState(afterReconnect.state, webConnected2)
-  assert.equal(afterReconnectState.state.activeViewKey, 'web-1-1')
-  assert.equal(afterReconnectState.shouldClearPrivateState, false)
-
-  // Desktop (webView === null): scope.viewKey ('connection-1') is consistent across scope-change + same-tick state-change
-  const desktopScope = makeScope('connection-1')
-  const desktopConnected = makeSnapshot({
-    identity: { status: 'signed-in', user: { displayName: 'Alice', accountId: 'acc-a' }, viewKey: 'identity-1', signal: desktopScope.signal },
-    runtime: { status: 'connected', scope: desktopScope },
-    webView: null,
-  })
-  assert.equal(resolveStableViewKey({ detailViewKey: 'connection-1', snapshot: desktopConnected, scope: desktopScope }), 'connection-1')
-  assert.equal(resolveStableViewKey({ snapshot: desktopConnected }), 'connection-1')
-
-  const afterDesktopScope = reduceScopeChange(INITIAL_SHELL_VIEW_STATE, {
-    scope: desktopScope,
-    viewKey: 'connection-1',
-    retained: false,
-    reason: 'connected',
-  }, desktopConnected)
-  assert.deepEqual(afterDesktopScope, {
-    state: { activeViewKey: 'connection-1', revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: false,
-    shouldClearPrivateState: false,
-  })
-  const afterDesktopState = reconcileSnapshotState(afterDesktopScope.state, desktopConnected)
-  assert.deepEqual(afterDesktopState, {
-    state: { activeViewKey: 'connection-1', revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: false,
-    shouldClearPrivateState: false,
-  })
-
-  // Cross-account viewKey switch clears old private state before activating new view
-  const webScopeB = makeScope('connection-3')
-  const webConnectedB = makeSnapshot({
-    identity: { status: 'signed-in', user: { displayName: 'Bob', accountId: 'acc-b' }, viewKey: 'identity-2', signal: webScopeB.signal },
-    runtime: { status: 'connected', scope: webScopeB },
-    webView: { viewKey: 'web-2-3', scope: webScopeB },
-  })
-  const switched = reduceScopeChange(afterReconnectState.state, {
-    scope: webScopeB,
-    viewKey: 'web-2-3',
-    retained: false,
-    reason: 'connected',
-  }, webConnectedB)
-  assert.deepEqual(switched, {
-    state: { activeViewKey: 'web-2-3', revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: true,
-  })
-})
-
-test('nimi:state-change checks pendingRevocation & revocation reason codes FIRST and handles state-change-only explicit signed-out after revoked or manual-disconnect', () => {
-  const guestSnapshot = makeSnapshot({ identity: { status: 'signed-out' }, runtime: { status: 'disconnected' } })
-  assert.equal(resolveWebCarrierMode(guestSnapshot, INITIAL_SHELL_VIEW_STATE), 'guest')
-
-  const scopeA = makeScope('connection-1')
-  const connectedState = reduceScopeChange(INITIAL_SHELL_VIEW_STATE, {
-    scope: scopeA,
-    viewKey: 'web-1-1',
-    retained: false,
-    reason: 'connected',
-  }).state
-
-  // 1. Revocation locks and clears private state immediately
-  const revoked = reduceScopeChange(connectedState, {
-    scope: null,
-    viewKey: null,
-    retained: false,
-    reason: 'revoked',
-  })
-  assert.deepEqual(revoked, {
-    state: { activeViewKey: null, revokedLocked: true, hasAuthenticatedSession: false },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: true,
-  })
-  assert.equal(resolveWebCarrierMode(guestSnapshot, revoked.state), 'revoked')
-
-  // Same-tick state-change while pendingRevocation is already latched must NOT double-trigger
-  const pendingRevocationSnap = makeSnapshot({
-    identity: { status: 'signed-out' },
-    runtime: { status: 'disconnected', reason: 'signed-out' },
-    pendingRevocation: true,
-  })
-  const failedSignOutStillLocked = reconcileSnapshotState(revoked.state, pendingRevocationSnap)
-  assert.equal(failedSignOutStillLocked.state.revokedLocked, true)
-  assert.equal(failedSignOutStillLocked.shouldAbortInFlightTasks, false)
-  assert.equal(failedSignOutStillLocked.shouldClearPrivateState, false)
-  assert.equal(resolveWebCarrierMode(pendingRevocationSnap, failedSignOutStillLocked.state), 'revoked')
-
-  // Even from an unlocked connected state, pendingRevocation MUST beat runtime.reason === 'signed-out'
-  const failedSignOutFromConnected = reconcileSnapshotState(connectedState, pendingRevocationSnap)
-  assert.deepEqual(failedSignOutFromConnected, {
-    state: { activeViewKey: null, revokedLocked: true, hasAuthenticatedSession: false },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: true,
-  })
-
-  // Every official 0.27 revocation reason code locks immediately even when identity is still signed-in
-  for (const reasonCode of REVOCATION_REASON_CODES) {
-    const issueSnap = makeSnapshot({
-      identity: { status: 'signed-in', user: { displayName: 'Alice', accountId: 'acc-a' }, viewKey: 'identity-1', signal: scopeA.signal },
-      runtime: { status: 'unavailable' },
-      issue: { area: 'runtime', message: 'Revoked', reasonCode },
-    })
-    const result = reconcileSnapshotState(connectedState, issueSnap)
-    assert.deepEqual(result, {
-      state: { activeViewKey: null, revokedLocked: true, hasAuthenticatedSession: false },
-      shouldAbortInFlightTasks: true,
-      shouldClearPrivateState: true,
-    })
-    assert.equal(resolveWebCarrierMode(issueSnap, result.state), 'revoked')
-  }
-
-  // 2. nimi:state-change-only explicit signed-out AFTER revoked clears revocation latch & private caches
-  const explicitSignedOutSnap = makeSnapshot({
-    identity: { status: 'signed-out' },
-    runtime: { status: 'disconnected', reason: 'signed-out' },
-    pendingRevocation: false,
-    issue: null,
-  })
-  const afterRevokedSignOut = reconcileSnapshotState(revoked.state, explicitSignedOutSnap)
-  assert.deepEqual(afterRevokedSignOut, {
-    state: { activeViewKey: null, revokedLocked: false, hasAuthenticatedSession: false },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: true,
-  })
-  assert.equal(resolveWebCarrierMode(explicitSignedOutSnap, afterRevokedSignOut.state), 'guest')
-
-  // Idempotent on repeat signed-out snapshot
-  const repeatSignOut = reconcileSnapshotState(afterRevokedSignOut.state, explicitSignedOutSnap)
-  assert.equal(repeatSignOut.shouldClearPrivateState, false)
-  assert.equal(repeatSignOut.shouldAbortInFlightTasks, false)
-
-  // 3. nimi:state-change-only explicit signed-out AFTER manual-disconnect still clears private caches
-  const manualDisconnectedSnap = makeSnapshot({
-    identity: { status: 'signed-in', user: { displayName: 'Alice', accountId: 'acc-a' }, viewKey: 'identity-1', signal: scopeA.signal },
-    runtime: { status: 'disconnected', reason: 'manual-disconnect' },
-    webView: null,
-  })
-  const afterManualDisconnect = reduceScopeChange(connectedState, {
-    scope: null,
-    viewKey: null,
-    retained: false,
-    reason: 'manual-disconnect',
-  }, manualDisconnectedSnap)
-  assert.deepEqual(afterManualDisconnect, {
-    state: { activeViewKey: null, revokedLocked: false, hasAuthenticatedSession: true },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: true,
-  })
-  assert.equal(resolveWebCarrierMode(manualDisconnectedSnap, afterManualDisconnect.state), 'guest')
-
-  const signOutAfterManualDisconnect = reconcileSnapshotState(afterManualDisconnect.state, explicitSignedOutSnap)
-  assert.deepEqual(signOutAfterManualDisconnect, {
-    state: { activeViewKey: null, revokedLocked: false, hasAuthenticatedSession: false },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: true,
-  })
-
-  // 4. Unexpected signed-out (without runtime.reason === 'signed-out') after authenticated session locks revocation
-  const unexpectedSignOut = reconcileSnapshotState(afterManualDisconnect.state, guestSnapshot)
-  assert.deepEqual(unexpectedSignOut, {
-    state: { activeViewKey: null, revokedLocked: true, hasAuthenticatedSession: false },
-    shouldAbortInFlightTasks: true,
-    shouldClearPrivateState: true,
-  })
+  let snapshot = active('web-a', makeScope('connection-1'))
+  let publish!: () => void
+  let resets = 0
+  let aborts = 0
+  t.after(registerPrivateAccountResetter(() => { resets++ }))
+  t.after(registerWorkspaceTaskCanceller(() => { aborts++ }))
+  t.after(bindNoteGenSession({
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) { publish = listener; return () => {} },
+  } as unknown as NimiAppSession))
+  assert.equal(resolveWebCarrierMode(snapshot), 'workspace')
+  snapshot = makeSnapshot({ identity, runtime: { status: 'recovering' }, view: { viewKey: 'web-a', scope: null } })
+  publish()
+  publish()
+  assert.equal(resolveWebCarrierMode(snapshot), 'workspace')
+  assert.deepEqual([aborts, resets], [1, 0])
+  snapshot = active('web-a', makeScope('connection-2'))
+  publish()
+  assert.deepEqual([aborts, resets], [1, 0])
+  snapshot = active('web-b', makeScope('connection-3'))
+  publish()
+  assert.deepEqual([aborts, resets], [2, 1])
+  snapshot = makeSnapshot({ identity, runtime: { status: 'disconnected', reason: 'manual-disconnect' } })
+  publish()
+  assert.equal(resolveWebCarrierMode(snapshot), 'guest')
+  assert.deepEqual([aborts, resets], [3, 2])
+  snapshot = makeSnapshot({ runtime: { status: 'disconnected', reason: 'signed-out' }, pendingRevocation: true, revoked: true })
+  publish()
+  assert.equal(resolveWebCarrierMode(snapshot), 'revoked')
+  assert.deepEqual([aborts, resets], [4, 3])
+  snapshot = makeSnapshot({ revoked: true, pendingRevocation: false, issue: null })
+  publish()
+  assert.deepEqual([aborts, resets], [4, 3])
+  assert.equal(resolveWebCarrierMode(snapshot), 'revoked')
+  snapshot = makeSnapshot({ runtime: { status: 'disconnected', reason: 'signed-out' } })
+  publish()
+  assert.equal(resolveWebCarrierMode(snapshot), 'guest')
 })
 
 test('guest Markdown draft supports preview/download and persists across connect/cancel/disconnect/sign-out without auto-upload', () => {
@@ -351,8 +152,8 @@ test('switching workspaces and session revocation abort in-flight AI stream and 
   const releaseStream = Promise.withResolvers<void>()
   const unbind = bindNoteGenSession({
     getSnapshot: () => ({
-      runtime: {
-        status: 'connected',
+      revoked: false, view: {
+        viewKey: 'notes',
         scope: {
           signal: scopeController.signal,
           client: {
@@ -437,7 +238,7 @@ test('Markdown note creation, relative links, reopen persistence, and BM25 lexic
   let workspace = noteWorkspace(root)
 
   const unbind = bindNoteGenSession({
-    getSnapshot: () => ({ runtime: { status: 'connected', scope: { signal: controller.signal } } }),
+    getSnapshot: () => ({ revoked: false, view: { viewKey: 'notes', scope: { signal: controller.signal } } }),
     subscribe: () => () => {},
   } as unknown as NimiAppSession)
 

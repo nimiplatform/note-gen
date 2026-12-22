@@ -28,7 +28,7 @@ function connect(ai: object, local = true, transcription?: object, signal = new 
   }
   const scope = { signal, client: { ai, aiConfig } }
   return bindNoteGenSession({
-    getSnapshot: () => ({ runtime: { status: 'connected', scope } }),
+    getSnapshot: () => ({ revoked: false, view: { viewKey: 'notes', scope } }),
     subscribe: () => () => {},
   } as unknown as NimiAppSession)
 }

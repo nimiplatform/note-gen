@@ -130,7 +130,7 @@ test('record images, thumbnails and audio survive reopening and remain private t
   const controller = new AbortController()
   let workspace = noteWorkspace(root)
   const release = bindNoteGenSession({
-    getSnapshot: () => ({ runtime: { status: 'connected', scope: { signal: controller.signal } } }),
+    getSnapshot: () => ({ revoked: false, view: { viewKey: 'notes', scope: { signal: controller.signal } } }),
     subscribe: () => () => {},
   } as unknown as NimiAppSession)
   t.after(async () => {

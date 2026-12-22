@@ -1,3 +1,7 @@
+# NoteGen 0.40.3 for Nimi
+
+- Notes check the active session when your PC reconnects. Signing out stops requests from using the old session.
+
 # NoteGen 0.40.2 for Nimi
 
 - Edit Markdown notes on your PC. Connect the Web companion to open a note from that workspace and save changes with your approval.

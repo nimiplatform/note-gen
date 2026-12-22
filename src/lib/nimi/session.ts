@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { reconcileSnapshotState } from './session-lifecycle'
 import {
   getNimiShell,
   type NimiAppScope,
@@ -12,6 +13,8 @@ const EMPTY_SNAPSHOT: NimiAppSessionSnapshot = Object.freeze({
   busy: 'none' as const,
   issue: null,
   pendingRevocation: false,
+  revoked: false,
+  view: null,
   webView: null,
 })
 
@@ -34,20 +37,28 @@ export function getNoteGenSnapshot(): NimiAppSessionSnapshot {
 }
 
 export function hasNoteGenRuntime(): boolean {
-  return getNoteGenSnapshot().runtime.status === 'connected'
+  const { revoked, view } = getNoteGenSnapshot()
+  return !revoked && Boolean(view?.scope && !view.scope.signal.aborted)
 }
 
 export function requireNoteGenScope(): NimiAppScope {
-  const runtime = getNoteGenSession().getSnapshot().runtime
-  if (runtime.status !== 'connected') throw new Error('Connect to your primary PC to continue.')
-  runtime.scope.signal.throwIfAborted()
-  return runtime.scope
+  const { revoked, view } = getNoteGenSession().getSnapshot()
+  if (revoked || !view?.scope) throw new Error('Connect to your primary PC to continue.')
+  view.scope.signal.throwIfAborted()
+  return view.scope
 }
 
 export function bindNoteGenSession(session: NimiAppSession, options?: { disposeOnUnbind?: boolean }) {
   current = session
   notify()
-  const unsubscribe = session.subscribe(notify)
+  let previous = session.getSnapshot()
+  const unsubscribe = session.subscribe(() => {
+    const next = session.getSnapshot()
+    const before = previous
+    previous = next
+    reconcileSnapshotState(before, next)
+    notify()
+  })
   return () => {
     unsubscribe()
     if (current === session) {

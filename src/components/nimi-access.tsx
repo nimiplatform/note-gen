@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   getNimiShell,
   waitForNimiShell,
@@ -10,22 +10,12 @@ import {
   type NimiAppSessionSnapshot,
   type NimiShellBootstrap,
   type NimiShellElement,
-  type NimiShellEvents,
 } from '@nimiplatform/app-shell'
 import { ensureNoteGenLifecycleHandlersRegistered } from '@/lib/nimi/account-reset'
 import { readNimiModelChoices } from '@/lib/nimi/model-choices'
 import { bindNoteGenSession } from '@/lib/nimi/session'
-import {
-  INITIAL_SHELL_VIEW_STATE,
-  isRevocationSnapshot,
-  reconcileSnapshotState,
-  reduceScopeChange,
-  resolveStableViewKey,
-  resolveWebCarrierMode,
-  type NoteGenShellViewState,
-} from '@/lib/nimi/session-lifecycle'
+import { resolveWebCarrierMode } from '@/lib/nimi/session-lifecycle'
 import { NOTEGEN_APP_ID } from '@/lib/nimi/slots'
-import { abortWorkspaceTasks, resetPrivateAccountState } from '@/lib/nimi/workspace-tasks'
 import { useTheme } from 'next-themes'
 import { useI18n } from '@/hooks/useI18n'
 import useSettingStore from '@/stores/setting'
@@ -115,12 +105,6 @@ function ActiveSessionContent({ session, shell, language, children }: {
   children: ReactNode
 }) {
   const snapshot = useSessionSnapshot(session)
-  const [viewState, setViewState] = useState<NoteGenShellViewState>(() => (
-    reconcileSnapshotState(INITIAL_SHELL_VIEW_STATE, session.getSnapshot()).state
-  ))
-  const viewStateRef = useRef<NoteGenShellViewState>(viewState)
-  viewStateRef.current = viewState
-
   useEffect(() => {
     const targetShell = shell ?? getNimiShell()
     const slots = targetShell?.bootstrap.aiSlots
@@ -130,71 +114,11 @@ function ActiveSessionContent({ session, shell, language, children }: {
       : slots)
   }, [session, shell, language])
 
-  useEffect(() => {
-    const targetShell = shell ?? getNimiShell()
-    if (!targetShell) return
-    const applyState = (
-      transition: ReturnType<typeof reduceScopeChange>,
-      reason: string,
-    ) => {
-      const changed = transition.state.activeViewKey !== viewStateRef.current.activeViewKey
-        || transition.state.revokedLocked !== viewStateRef.current.revokedLocked
-        || transition.state.hasAuthenticatedSession !== viewStateRef.current.hasAuthenticatedSession
-      if (changed) {
-        viewStateRef.current = transition.state
-        setViewState(transition.state)
-      }
-      if (transition.shouldClearPrivateState) {
-        resetPrivateAccountState(reason)
-      } else if (transition.shouldAbortInFlightTasks) {
-        abortWorkspaceTasks(reason)
-      }
-    }
-    const onScopeChange = (event: NimiShellEvents['nimi:scope-change']) => {
-      applyState(
-        reduceScopeChange(viewStateRef.current, event.detail, targetShell.snapshot),
-        event.detail.reason,
-      )
-    }
-    const onStateChange = (event: NimiShellEvents['nimi:state-change']) => {
-      applyState(
-        reconcileSnapshotState(viewStateRef.current, event.detail.snapshot),
-        'state-change',
-      )
-    }
-    targetShell.addEventListener('nimi:scope-change', onScopeChange)
-    targetShell.addEventListener('nimi:state-change', onStateChange)
-    return () => {
-      targetShell.removeEventListener('nimi:scope-change', onScopeChange)
-      targetShell.removeEventListener('nimi:state-change', onStateChange)
-    }
-  }, [shell])
-
-  useEffect(() => {
-    const transition = reconcileSnapshotState(viewStateRef.current, snapshot)
-    const changed = transition.state.activeViewKey !== viewStateRef.current.activeViewKey
-      || transition.state.revokedLocked !== viewStateRef.current.revokedLocked
-      || transition.state.hasAuthenticatedSession !== viewStateRef.current.hasAuthenticatedSession
-    if (changed) {
-      viewStateRef.current = transition.state
-      setViewState(transition.state)
-    }
-    if (transition.shouldClearPrivateState) {
-      resetPrivateAccountState('snapshot-reconcile')
-    } else if (transition.shouldAbortInFlightTasks) {
-      abortWorkspaceTasks('snapshot-reconcile')
-    }
-  }, [snapshot])
-
-  const effectiveViewState = reconcileSnapshotState(viewState, snapshot).state
-
+  const view = snapshot.revoked ? null : snapshot.view
   if (isWebCarrier) {
-    const mode = resolveWebCarrierMode(snapshot, effectiveViewState)
-    if (mode === 'workspace' && effectiveViewState.activeViewKey) {
-      const scope = snapshot.runtime.status === 'connected'
-        ? snapshot.runtime.scope
-        : snapshot.webView?.scope ?? null
-      return <NoteWorkspace key={effectiveViewState.activeViewKey} scope={scope}>{children}</NoteWorkspace>
+    const mode = resolveWebCarrierMode(snapshot)
+    if (view) {
+      return <NoteWorkspace key={view.viewKey} scope={view.scope}>{children}</NoteWorkspace>
     }
     if (mode === 'guest' && WebGuestMarkdownWorkspace) {
       return <WebGuestMarkdownWorkspace key="guest" language={language} />
@@ -202,15 +126,11 @@ function ActiveSessionContent({ session, shell, language, children }: {
     return null
   }
 
-  const scope = snapshot.identity.status === 'signed-in' && snapshot.runtime.status === 'connected'
-    ? snapshot.runtime.scope
-    : null
-  const desktopViewKey = effectiveViewState.activeViewKey ?? resolveStableViewKey({ snapshot, scope })
   return (
     <>
       {NimiDesktopChrome && <NimiDesktopChrome language={language} />}
-      {scope && desktopViewKey && !effectiveViewState.revokedLocked && !isRevocationSnapshot(snapshot) && (
-        <NoteWorkspace key={desktopViewKey} scope={scope}>{children}</NoteWorkspace>
+      {view?.scope && (
+        <NoteWorkspace key={view.viewKey} scope={view.scope}>{children}</NoteWorkspace>
       )}
     </>
   )
