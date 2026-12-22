@@ -10,10 +10,22 @@ import {
   type NimiAppSessionSnapshot,
   type NimiShellBootstrap,
   type NimiShellElement,
+  type NimiShellEvents,
 } from '@nimiplatform/app-shell'
+import { ensureNoteGenLifecycleHandlersRegistered } from '@/lib/nimi/account-reset'
 import { readNimiModelChoices } from '@/lib/nimi/model-choices'
 import { bindNoteGenSession } from '@/lib/nimi/session'
+import {
+  INITIAL_SHELL_VIEW_STATE,
+  isRevocationSnapshot,
+  reconcileSnapshotState,
+  reduceScopeChange,
+  resolveStableViewKey,
+  resolveWebCarrierMode,
+  type NoteGenShellViewState,
+} from '@/lib/nimi/session-lifecycle'
 import { NOTEGEN_APP_ID } from '@/lib/nimi/slots'
+import { abortWorkspaceTasks, resetPrivateAccountState } from '@/lib/nimi/workspace-tasks'
 import { useTheme } from 'next-themes'
 import { useI18n } from '@/hooks/useI18n'
 import useSettingStore from '@/stores/setting'
@@ -31,6 +43,9 @@ const isWebCarrier = Boolean(process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG)
 const NimiDesktopChrome = isWebCarrier
   ? null
   : dynamic(() => import('./nimi-desktop-chrome'), { ssr: false })
+const WebGuestMarkdownWorkspace = isWebCarrier
+  ? dynamic(() => import('./web-guest-markdown').then(module => module.WebGuestMarkdownWorkspace), { ssr: false })
+  : null
 
 function readDesktopShellBootstrap(): NimiShellBootstrap | null {
   if (typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined') {
@@ -70,10 +85,9 @@ function useSessionSnapshot(session: NimiAppSession): NimiAppSessionSnapshot {
   )
 }
 
-function NoteWorkspace({ children, scope, language }: {
+function NoteWorkspace({ children, scope }: {
   children: ReactNode
   scope: NimiAppScope | null
-  language: 'zh' | 'en'
 }) {
   useEffect(() => {
     const refresh = () => {
@@ -89,61 +103,128 @@ function NoteWorkspace({ children, scope, language }: {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-      {!scope && (
-        <p role="status" className="border-b px-3 py-1 text-sm">
-          {language === 'zh'
-            ? '可继续编辑。重新连接主电脑后即可保存笔记和使用 AI。'
-            : 'Keep editing. Reconnect your PC to save notes and use AI.'}
-        </p>
-      )}
       {children}
     </div>
   )
 }
 
-function ActiveSessionContent({ session, language, children }: {
+function ActiveSessionContent({ session, shell, language, children }: {
   session: NimiAppSession
+  shell: NimiShellElement | null
   language: 'zh' | 'en'
   children: ReactNode
 }) {
   const snapshot = useSessionSnapshot(session)
+  const [viewState, setViewState] = useState<NoteGenShellViewState>(() => (
+    reconcileSnapshotState(INITIAL_SHELL_VIEW_STATE, session.getSnapshot()).state
+  ))
+  const viewStateRef = useRef<NoteGenShellViewState>(viewState)
+  viewStateRef.current = viewState
 
   useEffect(() => {
-    const shell = getNimiShell()
-    const slots = shell?.bootstrap.aiSlots
-    if (!shell || !slots) return
-    shell.setDeclaredSlots(language === 'zh'
+    const targetShell = shell ?? getNimiShell()
+    const slots = targetShell?.bootstrap.aiSlots
+    if (!targetShell || !slots) return
+    targetShell.setDeclaredSlots(language === 'zh'
       ? slots.map(slot => ({ ...slot, label: chineseSlotLabels[slot.slotId] ?? slot.label }))
       : slots)
-  }, [session, language])
+  }, [session, shell, language])
+
+  useEffect(() => {
+    const targetShell = shell ?? getNimiShell()
+    if (!targetShell) return
+    const applyState = (
+      transition: ReturnType<typeof reduceScopeChange>,
+      reason: string,
+    ) => {
+      const changed = transition.state.activeViewKey !== viewStateRef.current.activeViewKey
+        || transition.state.revokedLocked !== viewStateRef.current.revokedLocked
+        || transition.state.hasAuthenticatedSession !== viewStateRef.current.hasAuthenticatedSession
+      if (changed) {
+        viewStateRef.current = transition.state
+        setViewState(transition.state)
+      }
+      if (transition.shouldClearPrivateState) {
+        resetPrivateAccountState(reason)
+      } else if (transition.shouldAbortInFlightTasks) {
+        abortWorkspaceTasks(reason)
+      }
+    }
+    const onScopeChange = (event: NimiShellEvents['nimi:scope-change']) => {
+      applyState(
+        reduceScopeChange(viewStateRef.current, event.detail, targetShell.snapshot),
+        event.detail.reason,
+      )
+    }
+    const onStateChange = (event: NimiShellEvents['nimi:state-change']) => {
+      applyState(
+        reconcileSnapshotState(viewStateRef.current, event.detail.snapshot),
+        'state-change',
+      )
+    }
+    targetShell.addEventListener('nimi:scope-change', onScopeChange)
+    targetShell.addEventListener('nimi:state-change', onStateChange)
+    return () => {
+      targetShell.removeEventListener('nimi:scope-change', onScopeChange)
+      targetShell.removeEventListener('nimi:state-change', onStateChange)
+    }
+  }, [shell])
+
+  useEffect(() => {
+    const transition = reconcileSnapshotState(viewStateRef.current, snapshot)
+    const changed = transition.state.activeViewKey !== viewStateRef.current.activeViewKey
+      || transition.state.revokedLocked !== viewStateRef.current.revokedLocked
+      || transition.state.hasAuthenticatedSession !== viewStateRef.current.hasAuthenticatedSession
+    if (changed) {
+      viewStateRef.current = transition.state
+      setViewState(transition.state)
+    }
+    if (transition.shouldClearPrivateState) {
+      resetPrivateAccountState('snapshot-reconcile')
+    } else if (transition.shouldAbortInFlightTasks) {
+      abortWorkspaceTasks('snapshot-reconcile')
+    }
+  }, [snapshot])
+
+  const effectiveViewState = reconcileSnapshotState(viewState, snapshot).state
 
   if (isWebCarrier) {
-    const viewKey = snapshot.webView?.viewKey
-      ?? (snapshot.runtime.status === 'connected' ? snapshot.runtime.scope.viewKey : null)
-    const scope = snapshot.runtime.status === 'connected'
-      ? snapshot.runtime.scope
-      : snapshot.webView?.scope ?? null
-    if (snapshot.identity.status !== 'signed-in' || !viewKey) return null
-    return <NoteWorkspace key={viewKey} scope={scope} language={language}>{children}</NoteWorkspace>
+    const mode = resolveWebCarrierMode(snapshot, effectiveViewState)
+    if (mode === 'workspace' && effectiveViewState.activeViewKey) {
+      const scope = snapshot.runtime.status === 'connected'
+        ? snapshot.runtime.scope
+        : snapshot.webView?.scope ?? null
+      return <NoteWorkspace key={effectiveViewState.activeViewKey} scope={scope}>{children}</NoteWorkspace>
+    }
+    if (mode === 'guest' && WebGuestMarkdownWorkspace) {
+      return <WebGuestMarkdownWorkspace key="guest" language={language} />
+    }
+    return null
   }
 
   const scope = snapshot.identity.status === 'signed-in' && snapshot.runtime.status === 'connected'
     ? snapshot.runtime.scope
     : null
+  const desktopViewKey = effectiveViewState.activeViewKey ?? resolveStableViewKey({ snapshot, scope })
   return (
     <>
       {NimiDesktopChrome && <NimiDesktopChrome language={language} />}
-      {scope && <NoteWorkspace key={scope.viewKey} scope={scope} language={language}>{children}</NoteWorkspace>}
+      {scope && desktopViewKey && !effectiveViewState.revokedLocked && !isRevocationSnapshot(snapshot) && (
+        <NoteWorkspace key={desktopViewKey} scope={scope}>{children}</NoteWorkspace>
+      )}
     </>
   )
 }
 
 export function NimiAccess({ children }: { children: ReactNode }) {
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const [session, setSession] = useState<NimiAppSession | null>(null)
+  const [binding, setBinding] = useState<{ session: NimiAppSession; shell: NimiShellElement | null } | null>(null)
   const { currentLocale } = useI18n()
   const language = currentLocale.startsWith('zh') ? 'zh' : 'en'
   const { resolvedTheme } = useTheme()
+
+  useEffect(() => {
+    ensureNoteGenLifecycleHandlersRegistered()
+  }, [])
 
   useEffect(() => {
     document.documentElement.lang = currentLocale
@@ -169,7 +250,7 @@ export function NimiAccess({ children }: { children: ReactNode }) {
           if (!hostSession || stopped) return false
           unbind()
           unbind = bindNoteGenSession(hostSession)
-          setSession(hostSession)
+          setBinding({ session: hostSession, shell: hostShell })
           return true
         }
         const hostShell = getNimiShell()
@@ -195,7 +276,7 @@ export function NimiAccess({ children }: { children: ReactNode }) {
       createdBootstrap = ensureDesktopShellBootstrap(document)
       const { session: created, shell } = createNoteGenDesktopShellSession(
         NOTEGEN_APP_ID,
-        containerRef.current ?? document.body,
+        document.body,
         abortController.signal,
       )
       if (stopped) {
@@ -207,7 +288,7 @@ export function NimiAccess({ children }: { children: ReactNode }) {
       createdShell = shell
 
       unbind = bindNoteGenSession(created)
-      setSession(created)
+      setBinding({ session: created, shell })
       await created.start()
     }
 
@@ -227,9 +308,9 @@ export function NimiAccess({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <div ref={containerRef} className="flex h-dvh min-h-0 flex-col">
-      {session ? (
-        <ActiveSessionContent session={session} language={language}>
+    <div className="flex h-dvh min-h-0 flex-col">
+      {binding ? (
+        <ActiveSessionContent session={binding.session} shell={binding.shell} language={language}>
           {children}
         </ActiveSessionContent>
       ) : null}

@@ -1,4 +1,9 @@
 import {
+  getWorkspaceTaskEpoch,
+  isWorkspaceTaskCurrent,
+  registerWorkspaceTaskCanceller,
+} from '@/lib/nimi/workspace-tasks';
+import {
   getDiskBM25Stats, readBM25Catalog, removeBM25Sources, replaceBM25Source,
   resetBM25Workspace, searchDiskBM25, type DiskBM25Hit,
 } from './bm25-disk';
@@ -26,15 +31,20 @@ interface WorkspaceSession {
 
 let active: WorkspaceSession | undefined;
 
+registerWorkspaceTaskCanceller(() => {
+  active = undefined;
+});
+
 function session(): WorkspaceSession {
   if (active?.isCurrent()) return active;
   const guard = captureWikiWorkspaceGuard();
+  const epoch = getWorkspaceTaskEpoch();
   const next: WorkspaceSession = {
     workspace: getWikiContext().then(context => context.id).catch(error => {
       if (active === next) active = undefined;
       throw error;
     }),
-    isCurrent: () => active === next && guard(),
+    isCurrent: () => active === next && isWorkspaceTaskCurrent(epoch) && guard(),
     revision: 0, ready: false, rebuild: false, cleared: false, clears: 0, changedSources: new Set(),
   };
   active = next;

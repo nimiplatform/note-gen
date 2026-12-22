@@ -1,7 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { isTauri } from '@tauri-apps/api/core'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
+import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
+import { abortWorkspaceTasks } from '@/lib/nimi/workspace-tasks'
 import {
   ArrowRight,
   ChevronsUpDown,
@@ -134,6 +137,7 @@ export function FileFooter() {
   }, [])
 
   async function prepareWorkspaceSwitch() {
+    abortWorkspaceTasks('workspace-switched')
     const articleState = useArticleStore.getState()
     if (!await prepareActiveEditorDeactivationDurably(articleState.activeFilePath)) {
       return false
@@ -198,6 +202,27 @@ export function FileFooter() {
     setOpen(false)
 
     try {
+      if (!isTauri()) {
+        if (process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) {
+          toast({
+            title: tFile('workspace.select'),
+            description: navigator.language.startsWith('zh')
+              ? '请在主电脑的 NoteGen 中切换工作区。'
+              : 'Select your workspace in NoteGen on your primary PC.',
+          })
+          return
+        }
+        const articleState = useArticleStore.getState()
+        if (!await prepareActiveEditorDeactivationDurably(articleState.activeFilePath)) return
+        await articleState.flushAllPendingArticleSaves()
+        const result = await invokeShell<{ selected: boolean }>('note.select-workspace', {})
+        if (result.selected) {
+          abortWorkspaceTasks('workspace-switched')
+          await articleState.settleAllVectorCalculations()
+          window.location.reload()
+        }
+        return
+      }
       const selected = await openDialog({
         directory: true,
         multiple: false,

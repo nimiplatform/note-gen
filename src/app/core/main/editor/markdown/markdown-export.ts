@@ -1,7 +1,8 @@
 'use client'
 
 import { save } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, readFile, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { BaseDirectory, readFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { readTextFile } from '@/lib/nimi/workspace-files'
 import type { JSONContent } from '@tiptap/core'
 import TaskItem from '@tiptap/extension-task-item'
 import { MarkdownManager } from '@tiptap/markdown'

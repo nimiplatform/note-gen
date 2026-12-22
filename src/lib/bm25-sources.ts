@@ -1,5 +1,6 @@
-import { join } from '@tauri-apps/api/path'
-import { BaseDirectory, readDir, readTextFile, stat, type FileInfo } from '@tauri-apps/plugin-fs'
+import { isTauri } from '@tauri-apps/api/core'
+import { BaseDirectory, stat, type FileInfo } from '@tauri-apps/plugin-fs'
+import { join, readDir, readTextFile } from '@/lib/nimi/workspace-files'
 import { Store } from '@/lib/nimi/preferences'
 import { createHash } from 'crypto'
 import { getBM25StructuredSourceRevisions, isBM25SourceRevisionCurrent } from '@/db/bm25-source-revisions'
@@ -91,12 +92,15 @@ export async function getBM25Sources(isCurrent: () => boolean) {
         continue
       }
       const key = createKnowledgeSourceKey('article', relative)
-      const info = await discover(key, stat(path, options))
-      if (!info?.isFile) continue
-      const metadata = fileVersion(info)
+      let metadata: string | null = null
+      if (isTauri()) {
+        const info = await discover(key, stat(path, options))
+        if (!info?.isFile) continue
+        metadata = fileVersion(info)
+      }
       let version = metadata
       if (version === null) {
-        // Some mobile providers omit timestamps. Only such files need a content hash during discovery.
+        // Non-Tauri carriers (Electron/Web) and providers without timestamps verify via content hash.
         const text = await discover(key, readTextFile(path, options))
         if (text === undefined) continue
         version = contentVersion(text)

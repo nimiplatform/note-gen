@@ -142,6 +142,7 @@ try {
     appVersion: RESOURCE_VERSION,
     buildVersion: RESOURCE_VERSION,
     electronVersion: electronPackage.version,
+    download: { checksums: requireFromApp('electron/checksums.json') },
     out: outputRoot,
     tmpdir: packagerTempRoot,
     overwrite: false,

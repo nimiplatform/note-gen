@@ -7,6 +7,7 @@ import type {
   NimiLocalAppTextTurnSpecInput,
 } from '@nimiplatform/sdk/app'
 import { requireNoteGenScope } from './session'
+import { createWorkspaceTaskSignal } from './workspace-tasks'
 import { uploadNoteImage } from './image'
 import { NOTEGEN_SLOT_IDS } from './slots'
 import type { OpenAICompatibleClient } from '@/lib/nimi/chat-types'
@@ -99,7 +100,7 @@ export function createNoteGenChatClient(
     ...selection,
   }
   const create = async (body: Request, options?: { signal?: AbortSignal }) => {
-    const signal = options?.signal ? AbortSignal.any([scope.signal, options.signal]) : scope.signal
+    const signal = createWorkspaceTaskSignal(scope.signal, options?.signal)
     signal.throwIfAborted()
     const base = await turnSpecInput(body, scope, signal)
     signal.throwIfAborted()

@@ -1,4 +1,6 @@
-import { readTextFile, stat, type FileInfo } from '@tauri-apps/plugin-fs'
+import { isTauri } from '@tauri-apps/api/core'
+import { stat, type FileInfo } from '@tauri-apps/plugin-fs'
+import { readTextFile } from '@/lib/nimi/workspace-files'
 import { createHash } from 'crypto'
 import { getMarkById, getRecordLocatorBySourceId, type Mark } from '@/db/marks'
 import { getTags, type Tag } from '@/db/tags'
@@ -136,7 +138,7 @@ async function readWikiArticle(filePath: string, options?: FileOptions) {
   try {
     const file = options ?? await getFilePathOptions(path)
     const raw = await readTextFile(file.path, { baseDir: file.baseDir })
-    const info = await stat(file.path, { baseDir: file.baseDir }).catch(() => null)
+    const info = isTauri() ? await stat(file.path, { baseDir: file.baseDir }).catch(() => null) : null
     const content = normalizeSourceContent(raw)
     const contentHash = wikiHash(content)
     const document: WikiSourceDocument = {
@@ -167,7 +169,7 @@ export async function scanWikiArticle(path: string, cached?: WikiArticleScan): P
   if (!isWikiArticlePath(path)) return null
   const options = await getFilePathOptions(path).catch(() => null)
   if (!options) return null
-  const before = fileSignature(await stat(options.path, { baseDir: options.baseDir }).catch(() => null))
+  const before = isTauri() ? fileSignature(await stat(options.path, { baseDir: options.baseDir }).catch(() => null)) : null
   if (before && cached?.signature === before && performance.now() < cached.verifyAfter) return cached
   const result = await readWikiArticle(path, options)
   if (!result) return null

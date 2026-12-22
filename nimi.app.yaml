@@ -14,6 +14,7 @@ locales:
     display_name: NoteGen
     summary: 在 Markdown 工作区收集想法，为写作、知识检索和语音任务选择模型。
 surface_tone: auto
+access_mode: guest-preview
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:3456

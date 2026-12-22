@@ -1,6 +1,11 @@
 'use client'
 
 import { readingKey, useEditorReadingStore } from '@/stores/editor-reading'
+import {
+  getWorkspaceTaskEpoch,
+  isWorkspaceTaskCurrent,
+  registerWorkspaceTaskCanceller,
+} from '@/lib/nimi/workspace-tasks'
 
 import { useEditor, EditorContent, type Editor as TipTapReactEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -3215,9 +3220,11 @@ export function TipTapEditor({
       for (const cleanup of editorOperationCleanupsRef.current) cleanup()
       editorOperationCleanupsRef.current.clear()
     }
+    const unregisterTaskCanceller = registerWorkspaceTaskCanceller(invalidate)
     editor?.on('destroy', invalidate)
     editor?.on('unmount', invalidate)
     return () => {
+      unregisterTaskCanceller()
       invalidate()
       editor?.off('destroy', invalidate)
       editor?.off('unmount', invalidate)
@@ -3226,12 +3233,15 @@ export function TipTapEditor({
 
   const captureEditorOperation = useCallback((controller?: AbortController) => {
     const epoch = editorOperationEpochRef.current
+    const taskEpoch = getWorkspaceTaskEpoch()
     const path = activeFilePathRef.current
     const sourceView = isSourceViewRef.current
     if (controller) editorRequestsRef.current.add(controller)
     return () => Boolean(editor && !editor.isDestroyed && isActiveRef.current
       && (sourceView || !isInitializingVisualContentRef.current)
-      && epoch === editorOperationEpochRef.current && path === activeFilePathRef.current
+      && epoch === editorOperationEpochRef.current
+      && isWorkspaceTaskCurrent(taskEpoch)
+      && path === activeFilePathRef.current
       && sourceView === isSourceViewRef.current)
   }, [editor])
 

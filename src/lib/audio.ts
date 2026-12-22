@@ -3,6 +3,7 @@ import { resolveSpeechEngine } from '@/lib/speech/resolver.ts'
 import { getSpeechCapabilities } from '@/lib/speech/capabilities.ts'
 import { requireNoteGenScope } from '@/lib/nimi/session'
 import { NOTEGEN_SLOT_IDS } from '@/lib/nimi/slots'
+import { createWorkspaceTaskSignal } from '@/lib/nimi/workspace-tasks'
 import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app'
 import { extractNimiRuntimeSpeechSynthesisOutput } from '@nimiplatform/sdk/features/generation'
 import { observeNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime'
@@ -75,6 +76,8 @@ export interface AudioSpeechResponse {
  */
 export async function fetchAudioSpeech(text: string, customVoice?: string): Promise<ArrayBuffer> {
   const scope = requireNoteGenScope()
+  const signal = createWorkspaceTaskSignal(scope.signal)
+  signal.throwIfAborted()
   const selection = { slotId: NOTEGEN_SLOT_IDS.speech } as const
   const submitted = await scope.client.ai.scenarioJobs.submit({
     type: 'speech-synthesize', text, language: '', audioFormat: '', emotion: '',
@@ -84,18 +87,18 @@ export async function fetchAudioSpeech(text: string, customVoice?: string): Prom
     ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { selection }),
     jobId: submitted.job.jobId,
     scenarioType: ScenarioType.SPEECH_SYNTHESIZE,
-    signal: scope.signal,
-    cancelSignal: scope.signal,
+    signal,
+    cancelSignal: signal,
     abortReason: 'NoteGen session ended',
   })
-  scope.signal.throwIfAborted()
+  signal.throwIfAborted()
   const { artifacts } = extractNimiRuntimeSpeechSynthesisOutput(observed.output)
   const audio = artifacts.find(artifact => artifact.mimeType.startsWith('audio/'))
   if (!audio) throw new Error('Nimi returned no audio for this note.')
   if (audio.bytes.length > 0) return Uint8Array.from(audio.bytes).buffer
   if (!audio.artifactId) throw new Error('Nimi returned no audio for this note.')
   const artifact = await scope.client.ai.artifacts.read(audio.artifactId)
-  scope.signal.throwIfAborted()
+  signal.throwIfAborted()
   return Uint8Array.from(artifact.bytes).buffer
 }
 

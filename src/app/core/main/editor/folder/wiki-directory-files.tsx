@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { exists, readDir } from '@tauri-apps/plugin-fs'
+import { exists, readDir } from '@/lib/nimi/workspace-files'
 import { ArrowUp, FileText, Folder } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'

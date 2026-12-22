@@ -1,4 +1,6 @@
-import { BaseDirectory, readTextFile, stat } from '@tauri-apps/plugin-fs'
+import { isTauri } from '@tauri-apps/api/core'
+import { BaseDirectory, stat } from '@tauri-apps/plugin-fs'
+import { readTextFile } from '@/lib/nimi/workspace-files'
 import { createHash } from 'crypto'
 import { getCanvasProject, getCanvasProjectSummaries } from '@/db/canvases'
 import { getAllMarks, getMarkById, type Mark } from '@/db/marks'
@@ -135,6 +137,7 @@ export async function getCanvasKnowledgeDocument(project: CanvasProject): Promis
 
 /** Zero marks unavailable filesystem dates in the non-null knowledge registry. */
 export async function getArticleKnowledgeUpdatedAt(options: Awaited<ReturnType<typeof getFilePathOptions>>): Promise<number> {
+  if (!isTauri()) return 0
   try {
     const info = await stat(options.path, { baseDir: options.baseDir })
     return info.isFile ? Math.max(0, info.mtime?.getTime() || 0) : 0

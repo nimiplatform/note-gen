@@ -4,13 +4,14 @@ import { ScenarioType } from '@nimiplatform/sdk/runtime/generated'
 import { uploadNoteImage } from './nimi/image'
 import { requireNoteGenScope } from './nimi/session'
 import { NOTEGEN_SLOT_IDS } from './nimi/slots'
+import { createWorkspaceTaskSignal } from './nimi/workspace-tasks'
 
 // Preserve NoteGen's recognition languages independently of the interface language.
 const recognitionLanguages = ['chi_sim', 'chi_tra', 'eng', 'jpn', 'kor'] as const
 
 export async function recognizeImageBlob(blob: Blob, request?: AbortSignal): Promise<string> {
   const scope = requireNoteGenScope()
-  const signal = request ? AbortSignal.any([scope.signal, request]) : scope.signal
+  const signal = createWorkspaceTaskSignal(scope.signal, request)
   signal.throwIfAborted()
   const slotId = NOTEGEN_SLOT_IDS.ocr
   const snapshot = await scope.client.aiConfig.get({ slotId })

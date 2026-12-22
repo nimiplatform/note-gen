@@ -1,5 +1,6 @@
 import { platform } from '@tauri-apps/plugin-os'
 import { Store } from '@/lib/nimi/preferences'
+import { abortWorkspaceTasks } from '@/lib/nimi/workspace-tasks'
 import useSettingStore from '@/stores/setting'
 import useArticleStore from '@/stores/article'
 import { useSkillsStore } from '@/stores/skills'
@@ -60,6 +61,7 @@ export async function switchWorkspaceDirectory(
   }
 
   async function prepare() {
+    abortWorkspaceTasks('workspace-switched')
     const article = useArticleStore.getState()
     if (!await prepareActiveEditorDeactivationDurably(article.activeFilePath)) {
       throw new Error('WORKSPACE_SAVE_PENDING')

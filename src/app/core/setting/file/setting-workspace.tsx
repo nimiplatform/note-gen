@@ -2,9 +2,13 @@
 
 import { Button } from "@/components/ui/button"
 import useSettingStore from "@/stores/setting"
+import { isTauri } from '@tauri-apps/api/core'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, exists, mkdir } from "@tauri-apps/plugin-fs"
+import { BaseDirectory } from "@tauri-apps/plugin-fs"
 import { platform } from '@tauri-apps/plugin-os'
+import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
+import { exists, mkdir } from '@/lib/nimi/workspace-files'
+import { abortWorkspaceTasks } from '@/lib/nimi/workspace-tasks'
 import { useTranslations } from 'next-intl'
 import useArticleStore from "@/stores/article"
 import { useSkillsStore } from "@/stores/skills"
@@ -47,6 +51,27 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
   // 选择工作区目录
   async function handleSelectWorkspace() {
     try {
+      if (!isTauri()) {
+        if (process.env.NEXT_PUBLIC_NOTEGEN_WEB_CONFIG) {
+          toast({
+            title: t('workspace.select'),
+            description: navigator.language.startsWith('zh')
+              ? '请在主电脑的 NoteGen 中切换工作区。'
+              : 'Select your workspace in NoteGen on your primary PC.',
+          })
+          return
+        }
+        const articleState = useArticleStore.getState()
+        if (!await prepareActiveEditorDeactivationDurably(articleState.activeFilePath)) return
+        await articleState.flushAllPendingArticleSaves()
+        const result = await invokeShell<{ selected: boolean }>('note.select-workspace', {})
+        if (result.selected) {
+          abortWorkspaceTasks('workspace-switched')
+          await articleState.settleAllVectorCalculations()
+          window.location.reload()
+        }
+        return
+      }
       if (platform() === 'ios') {
         const selected = await pickIOSSyncFolder()
         if (selected) await switchWorkspace(selected.path, selected)
@@ -74,6 +99,7 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
   }
 
   async function prepareWorkspaceSwitch() {
+    abortWorkspaceTasks('workspace-switched')
     const articleState = useArticleStore.getState()
     if (!await prepareActiveEditorDeactivationDurably(articleState.activeFilePath)) {
       return false

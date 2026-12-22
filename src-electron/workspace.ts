@@ -22,7 +22,7 @@ const definitions = [
 ]
 const operations = definitions.map(([verb,displayName,effect,inputSchemaJson,outputSchemaJson]) => ({
   name:'note.'+verb, displayName, description: displayName+' in the NoteGen workspace on this PC.',
-  effect, inputSchemaJson, outputSchemaJson, supportsCancel:false, retryPolicy:'none',
+  effect, inputSchemaJson, outputSchemaJson, supportsCancel:false as const, retryPolicy:'none' as const,
 }))
 
 export function noteWorkspace(profile: string) {

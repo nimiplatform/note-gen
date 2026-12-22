@@ -20,6 +20,7 @@ import { join, appDataDir } from '@/lib/nimi/workspace-files'
 import { BaseDirectory, DirEntry, stat } from '@tauri-apps/plugin-fs'
 import { exists, mkdir, readDir, readTextFile, writeTextFile } from '@/lib/nimi/workspace-files'
 import { Store } from '@/lib/nimi/preferences'
+import { getWorkspaceTaskEpoch, isWorkspaceTaskCurrent } from '@/lib/nimi/workspace-tasks'
 import { cloneDeep, uniq } from 'lodash-es'
 import { create } from 'zustand'
 import {
@@ -83,7 +84,7 @@ const pendingArticleSaves = new Map<string, PendingArticleSave>()
 const inFlightArticleSaves = new Map<string, Promise<void>>()
 let vectorCalculationTimer: ReturnType<typeof setTimeout> | null = null
 let pendingVectorCalculation: { path: string; content: string } | null = null
-let inFlightVectorCalculation: { path: string; promise: Promise<void> } | null = null
+let inFlightVectorCalculation: { path: string; controller: AbortController; promise: Promise<void> } | null = null
 let fileTabOpenRequestSequence = 0
 let fileActivationIntentSequence = 0
 let allArticlesReadSequence = 0
@@ -4126,9 +4127,12 @@ const useArticleStore = create<NoteState>((set, get) => ({
     if (!pendingVectorCalculation) return
 
     const calculation = pendingVectorCalculation
+    const controller = new AbortController()
+    const epoch = getWorkspaceTaskEpoch()
     set({ isVectorCalculating: true })
     const calculationPromise = (async () => {
       try {
+        if (controller.signal.aborted || !isWorkspaceTaskCurrent(epoch)) return
         if (!options.force) {
           if (!useVectorStore.getState().isAutoVectorEnabled) {
             get().cancelVectorCalculation()
@@ -4136,6 +4140,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
           }
 
           const store = await getStore()
+          if (controller.signal.aborted || !isWorkspaceTaskCurrent(epoch)) return
           const disabledFiles = await store.get<string[]>('vectorAutoCalcDisabled') || []
           if (disabledFiles.includes(calculation.path)) {
             get().cancelVectorCalculation()
@@ -4147,7 +4152,10 @@ const useArticleStore = create<NoteState>((set, get) => ({
         const vectorStore = useVectorStore.getState()
 
         // 执行向量计算
-        await vectorStore.processDocument(path, content)
+        const indexed = await vectorStore.processDocument(path, content, controller.signal)
+        if (!indexed || controller.signal.aborted || !isWorkspaceTaskCurrent(epoch)) {
+          return
+        }
         // 更新向量索引状态
         const vectorKey = getVectorDocumentKey(path)
         const newMap = new Map(get().vectorIndexedFiles)
@@ -4162,6 +4170,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
     })()
     inFlightVectorCalculation = {
       path: calculation.path,
+      controller,
       promise: calculationPromise,
     }
     try {
@@ -4181,6 +4190,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
       vectorCalculationTimer = null
     }
     pendingVectorCalculation = null
+    inFlightVectorCalculation?.controller.abort(new DOMException('Vector calculation cancelled', 'AbortError'))
   },
 
   settleVectorCalculationsForPaths: async (paths: string[], workspaceRoot?: string) => {
@@ -4192,6 +4202,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
         pathIsSameOrDescendant(inFlightCalculation.path, path, workspaceRoot)
       ))
     ) {
+      inFlightCalculation.controller.abort(new DOMException('Vector calculation cancelled for path mutation', 'AbortError'))
       await inFlightCalculation.promise
     }
     paths.forEach(path => discardPendingVectorCalculation(path, workspaceRoot))
@@ -4201,6 +4212,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
     get().cancelVectorCalculation()
     const inFlightCalculation = inFlightVectorCalculation
     if (inFlightCalculation) {
+      inFlightCalculation.controller.abort(new DOMException('Vector calculation cancelled for workspace switch', 'AbortError'))
       await inFlightCalculation.promise
     }
     get().cancelVectorCalculation()

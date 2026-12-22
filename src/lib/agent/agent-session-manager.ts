@@ -37,6 +37,10 @@ class AgentSessionManager {
     this.sessions.delete(sessionId)
   }
 
+  abortAll() {
+    for (const session of this.sessions.values()) session.abort()
+  }
+
   disposeAll() {
     for (const session of this.sessions.values()) session.dispose()
     this.sessions.clear()

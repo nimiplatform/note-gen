@@ -1,6 +1,7 @@
 'use client'
 
-import { hasNoteGenRuntime, useNoteGenSessionSnapshot } from '@/lib/nimi/session'
+import { isNimiConnectionRequiredResult, requireNimiRuntime } from '@nimiplatform/app-shell'
+import { hasNoteGenRuntime } from '@/lib/nimi/session'
 import useArticleStore from '@/stores/article'
 import { useEffect, useState, useCallback, useRef, RefObject } from 'react'
 import { TipTapEditor } from './tiptap-editor'
@@ -46,7 +47,6 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
     articleLoading: state.loading,
     setTabDisposition: state.setTabDisposition,
   })))
-  const snapshot = useNoteGenSessionSnapshot()
   const [offlineDraft, setOfflineDraft] = useState<{ path: string; text: string } | null>(null)
   const workspacePath = useSettingStore(state => state.workspacePath)
   const {
@@ -247,7 +247,7 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
     void (async () => {
       try {
         const [{ readTextFile }, { getFilePathOptions }] = await Promise.all([
-          import('@tauri-apps/plugin-fs'),
+          import('@/lib/nimi/workspace-files'),
           import('@/lib/workspace'),
         ])
         const pathOptions = await getFilePathOptions(filePath)
@@ -475,12 +475,20 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
 
       <div className="relative h-full min-w-0 flex-1">
       {offlineDraft?.path === filePath && <div className="absolute right-3 top-2 z-10 rounded border bg-background px-3 py-1 text-sm text-foreground">
-        <button type="button" disabled={snapshot.runtime.status !== 'connected'} onClick={() => {
+        <button type="button" onClick={() => {
           const draft = offlineDraft
-          void saveCurrentArticle(draft.text, filePath, diskStateRef.current ?? undefined)
-            .then(() => useArticleStore.getState().flushPendingArticleSave(filePath))
-            .then(() => setOfflineDraft(current => current === draft ? null : current))
-            .catch(error => toast.error(error instanceof Error ? error.message : String(error)))
+          void (async () => {
+            if (!hasNoteGenRuntime()) {
+              const ready = await requireNimiRuntime({
+                feature: navigator.language.startsWith('zh') ? '保存离线草稿' : 'Save offline draft',
+                action: 'storage',
+              })
+              if (isNimiConnectionRequiredResult(ready)) return
+            }
+            await saveCurrentArticle(draft.text, filePath, diskStateRef.current ?? undefined)
+            await useArticleStore.getState().flushPendingArticleSave(filePath)
+            setOfflineDraft(current => current === draft ? null : current)
+          })().catch(error => toast.error(error instanceof Error ? error.message : String(error)))
         }}>{navigator.language.startsWith('zh') ? '保存离线草稿' : 'Save offline draft'}</button>
       </div>}
       {/* Editor - initialContent only set once on mount */}

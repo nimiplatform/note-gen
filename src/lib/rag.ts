@@ -1,5 +1,12 @@
 import type { NoteEmbedding } from '@/lib/ai/embedding';
-import { readTextFile, readDir, BaseDirectory, DirEntry } from "@tauri-apps/plugin-fs";
+import { BaseDirectory, type DirEntry } from "@tauri-apps/plugin-fs";
+import { join, readDir, readTextFile } from '@/lib/nimi/workspace-files';
+import {
+  createWorkspaceTaskSignal,
+  getWorkspaceTaskEpoch,
+  isAbortError,
+  isWorkspaceTaskCurrent,
+} from '@/lib/nimi/workspace-tasks';
 import { fetchEmbedding, fetchEmbeddings, rerankDocuments } from "./ai";
 import {
   deleteVectorDocumentsByFilename,
@@ -26,7 +33,6 @@ export { initVectorDb };
 import { getFilePathOptions, getWorkspacePath, isAbsoluteFsPath, toWorkspaceRelativePath } from "./workspace";
 import { DirTree } from "@/stores/article";
 import { toast } from "@/hooks/use-toast";
-import { join } from "@tauri-apps/api/path";
 import { Store } from "@/lib/nimi/preferences";
 import { createHash } from 'crypto';
 import { getIdentifierTerms, getLexicalTerms, replaceLexicalTerm } from './lexical-tokenizer';
@@ -424,9 +430,16 @@ async function expandWithSentenceWindow(
  */
 export async function processMarkdownFile(
   filePath: string,
-  fileContent?: string
+  fileContent?: string,
+  signal?: AbortSignal,
 ): Promise<boolean> {
+  const epoch = getWorkspaceTaskEpoch();
+  const isCurrentWorkspace = captureWikiWorkspaceGuard();
+  const effectiveSignal = createWorkspaceTaskSignal(signal);
+  const stillCurrent = () => !effectiveSignal.aborted && isWorkspaceTaskCurrent(epoch) && isCurrentWorkspace();
+
   try {
+    if (!stillCurrent()) return false;
     // 检查文件是否在 skills 文件夹下，如果是则跳过处理
     const pathParts = filePath.split('/');
     if (pathParts.some(part => isSkillsFolder(part))) {
@@ -434,6 +447,7 @@ export async function processMarkdownFile(
     }
 
     const workspace = await getWorkspacePath()
+    if (!stillCurrent()) return false;
     let content = ''
     if (workspace.isCustom) {
       content = fileContent || await readTextFile(filePath)
@@ -441,11 +455,13 @@ export async function processMarkdownFile(
       const { path, baseDir } = await getFilePathOptions(filePath)
       content = fileContent || await readTextFile(path, { baseDir })
     }
+    if (!stillCurrent()) return false;
     const articlePath = getVectorDocumentKey(filePath);
     const vectorDocumentKey = createKnowledgeSourceKey('article', articlePath);
     const legacyFilename = filePath.split('/').pop() || filePath;
     // 空文件也视为成功处理，同时清理它可能遗留的旧索引。
     if (!content || content.trim().length === 0) {
+      if (!stillCurrent()) return false;
       await deleteVectorDocumentsByFilename(vectorDocumentKey);
       if (legacyFilename !== vectorDocumentKey) {
         await deleteVectorDocumentsByFilename(legacyFilename);
@@ -457,8 +473,11 @@ export async function processMarkdownFile(
     const store = await Store.load('store.json')
     const chunkSize = await store.get<number>('ragChunkSize');
     const chunkOverlap = await store.get<number>('ragChunkOverlap');
+    if (!stillCurrent()) return false;
     const chunks = chunkText(content, chunkSize, chunkOverlap).filter(chunk => chunk.trim().length > 0);
     const contentHash = generateContentHash(content);
+    const updatedAt = await getArticleKnowledgeUpdatedAt(await getFilePathOptions(articlePath));
+    if (!stillCurrent()) return false;
     await upsertKnowledgeSource({
       sourceKey: vectorDocumentKey,
       sourceType: 'article',
@@ -469,10 +488,11 @@ export async function processMarkdownFile(
       indexedHash: null,
       status: 'pending',
       error: null,
-      updatedAt: await getArticleKnowledgeUpdatedAt(await getFilePathOptions(articlePath)),
+      updatedAt,
     });
     // 没有有效分块时清理旧索引，避免空内容仍被检索到。
     if (chunks.length === 0) {
+      if (!stillCurrent()) return false;
       await deleteVectorDocumentsByFilename(vectorDocumentKey);
       if (legacyFilename !== vectorDocumentKey) {
         await deleteVectorDocumentsByFilename(legacyFilename);
@@ -480,6 +500,7 @@ export async function processMarkdownFile(
       return true;
     }
     const scope = await resolveRetrievalScope({}, store);
+    if (!stillCurrent()) return false;
     if (!isPathAllowedForRag(articlePath, scope)) {
       await deleteVectorDocumentsByFilename(vectorDocumentKey);
       if (legacyFilename !== vectorDocumentKey) {
@@ -492,6 +513,7 @@ export async function processMarkdownFile(
     invalidateWorkspaceBM25(vectorDocumentKey);
 
     const existingDocuments = await getVectorChunksByFilename(vectorDocumentKey);
+    if (!stillCurrent()) return false;
     const existingChunks = existingDocuments
       .sort((a, b) => a.chunk_id - b.chunk_id)
       .map(document => document.content);
@@ -509,8 +531,15 @@ export async function processMarkdownFile(
     const embeddings: NoteEmbedding[] = [];
     const embeddingBatchSize = 16;
     for (let offset = 0; offset < chunks.length; offset += embeddingBatchSize) {
-      embeddings.push(...await fetchEmbeddings(chunks.slice(offset, offset + embeddingBatchSize)));
+      if (!stillCurrent()) return false;
+      embeddings.push(...await fetchEmbeddings(
+        chunks.slice(offset, offset + embeddingBatchSize),
+        'retrieval-document',
+        effectiveSignal,
+      ));
+      if (!stillCurrent()) return false;
     }
+    if (!stillCurrent()) return false;
     if (embeddings.length !== chunks.length || embeddings.some(embedding => !embedding)) {
       console.error(`无法完整计算文件 ${vectorDocumentKey} 的向量，旧向量保持休眠并使用最新字面索引`);
       await updateKnowledgeSourceIndexState(vectorDocumentKey, {
@@ -525,6 +554,7 @@ export async function processMarkdownFile(
     if (legacyFilename !== vectorDocumentKey) {
       await deleteVectorDocumentsByFilename(legacyFilename);
     }
+    if (!stillCurrent()) return false;
 
     await replaceVectorDocumentsByFilename(
       vectorDocumentKey,
@@ -541,6 +571,7 @@ export async function processMarkdownFile(
       })
     );
 
+    if (!stillCurrent()) return false;
     await updateKnowledgeSourceIndexState(vectorDocumentKey, {
       status: 'ready',
       indexedHash: contentHash,
@@ -548,6 +579,9 @@ export async function processMarkdownFile(
 
     return true;
   } catch (error) {
+    if (!stillCurrent() || isAbortError(error)) {
+      return false;
+    }
     console.error(`处理文件 ${filePath} 失败:`, error);
     return false;
   }
@@ -608,23 +642,38 @@ async function getWorkspaceFiles(): Promise<DirTree[]> {
 /**
  * 处理工作区中的所有Markdown文件（支持并行处理）
  */
-export async function processAllMarkdownFiles(onProgress?: (current: number, total: number, fileName: string) => void): Promise<{
+export async function processAllMarkdownFiles(
+  onProgress?: (current: number, total: number, fileName: string) => void,
+  signal?: AbortSignal,
+): Promise<{
   total: number;
   success: number;
   failed: number;
   paused: boolean;
   failedFiles: Array<{fileName: string, error: string}>;
 }> {
+  const epoch = getWorkspaceTaskEpoch();
+  const isCurrentWorkspace = captureWikiWorkspaceGuard();
+  const effectiveSignal = createWorkspaceTaskSignal(signal);
+  const stillCurrent = () => !effectiveSignal.aborted && isWorkspaceTaskCurrent(epoch) && isCurrentWorkspace();
+
   try {
+    if (!stillCurrent()) {
+      return { total: 0, success: 0, failed: 0, paused: true, failedFiles: [] };
+    }
     // 获取工作区中的所有文件
     const fileTree = await getWorkspaceFiles();
     const retrievalScope = await resolveRetrievalScope();
+    if (!stillCurrent()) {
+      return { total: 0, success: 0, failed: 0, paused: true, failedFiles: [] };
+    }
 
     // 收集所有需要处理的文件
     const filesToProcess: Array<{name: string, path: string}> = [];
 
     async function collectFiles(tree: DirTree[]): Promise<void> {
       for (const item of tree) {
+        if (!stillCurrent()) return;
         if (item.isFile && item.name.endsWith('.md')) {
           const filePath = await getFilePath(item);
           if (isPathAllowedForRag(filePath, retrievalScope)) {
@@ -640,25 +689,37 @@ export async function processAllMarkdownFiles(onProgress?: (current: number, tot
     }
 
     await collectFiles(fileTree);
+    if (!stillCurrent()) {
+      return { total: filesToProcess.length, success: 0, failed: 0, paused: true, failedFiles: [] };
+    }
 
     // 使用并发控制处理文件（限制并发数为 3）
     const results = await runWithConcurrencyLimit(
       filesToProcess.map(file => async () => {
         try {
-          const taskStore = await Store.load('store.json');
-          if (await taskStore.get<boolean>('ragKnowledgeIndexPaused') ?? false) {
+          if (!stillCurrent()) {
             return { success: false, paused: true, fileName: file.name, error: null };
           }
-          const success = await processMarkdownFile(file.path);
+          const taskStore = await Store.load('store.json');
+          if (!stillCurrent() || (await taskStore.get<boolean>('ragKnowledgeIndexPaused') ?? false)) {
+            return { success: false, paused: true, fileName: file.name, error: null };
+          }
+          const success = await processMarkdownFile(file.path, undefined, effectiveSignal);
+          if (!stillCurrent()) {
+            return { success: false, paused: true, fileName: file.name, error: null };
+          }
           return { success, paused: false, fileName: file.name, error: null };
         } catch (error) {
+          if (!stillCurrent() || isAbortError(error)) {
+            return { success: false, paused: true, fileName: file.name, error: null };
+          }
           handleRAGError(error, `处理文件 ${file.name} 失败`, false);
           return { success: false, paused: false, fileName: file.name, error: String(error) };
         }
       }),
       3, // 并发限制为 3，避免过多 API 调用
       (completed, total, taskIndex) => {
-        if (onProgress && completed > 0) {
+        if (stillCurrent() && onProgress && completed > 0) {
           const currentFile = filesToProcess[taskIndex]?.name || '';
           onProgress(completed, total, currentFile);
         }

@@ -1140,6 +1140,8 @@ const useSettingStore = create<SettingState>((set, get) => ({
 
   workspacePath: '',
   setWorkspacePath: async (path: string) => {
+    const { abortWorkspaceTasks } = await import('@/lib/nimi/workspace-tasks')
+    abortWorkspaceTasks('workspace-switched')
     const { getSyncPushQueue } = await import('@/lib/sync/sync-push-queue')
     const syncPushQueue = getSyncPushQueue()
     await syncPushQueue.prepareForWorkspaceSwitch()

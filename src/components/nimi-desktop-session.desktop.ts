@@ -12,6 +12,7 @@ export function createNoteGenDesktopShellSession(
   registerNimiShellElements()
   const shell = document.createElement('nimi-shell') as NimiShellElement
   shell.setAttribute('app-id', appId)
+  shell.setAttribute('access-mode', 'auth-required')
   void subscribeNimiAppChromeCommands(({ commandId }) => {
     if (!signal.aborted && commandId === 'app.nimi-account') shell.openCenter({ section: 'account' })
   }).then(stop => {
@@ -19,6 +20,6 @@ export function createNoteGenDesktopShellSession(
     else signal.addEventListener('abort', stop, { once: true })
   }).catch(error => console.error('Could not attach the Nimi account menu', error))
   shell.attachSession(session, { autoStart: false })
-  container.prepend(shell)
+  container.appendChild(shell)
   return { session, shell }
 }

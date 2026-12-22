@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { toast } from '@/hooks/use-toast'
 import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
 import { Store } from '@/lib/nimi/preferences'
+import { abortWorkspaceTasks } from '@/lib/nimi/workspace-tasks'
 import Image from 'next/image'
 import emitter from '@/lib/emitter'
 import { useEffect, useState } from 'react'
@@ -316,8 +317,14 @@ export function EmptyState({
         toast({ title: t('actions.openWorkspace.title'), description: navigator.language.startsWith('zh') ? '请在主 PC 的 NoteGen 中选择工作区。' : 'Select your workspace in NoteGen on your primary PC.' })
         return
       }
+      const articleState = useArticleStore.getState()
+      await articleState.flushAllPendingArticleSaves().catch(() => undefined)
       const result = await invokeShell<{selected: boolean}>('note.select-workspace', {})
-      if (result.selected) window.location.reload()
+      if (result.selected) {
+        abortWorkspaceTasks('workspace-switched')
+        await articleState.settleAllVectorCalculations().catch(() => undefined)
+        window.location.reload()
+      }
     } catch (error) {
       console.error('Failed to open workspace:', error)
     }

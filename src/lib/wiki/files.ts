@@ -1,5 +1,7 @@
+import { isTauri } from '@tauri-apps/api/core'
 import { invalidateKnowledgeLexicalCache } from '@/lib/knowledge-lexical-cache'
-import { exists, mkdir, readTextFile, remove, stat, writeTextFile } from '@tauri-apps/plugin-fs'
+import { remove, stat } from '@tauri-apps/plugin-fs'
+import { exists, mkdir, readTextFile, writeTextFile } from '@/lib/nimi/workspace-files'
 import {
   cacheWikiMarkdownConflict, cacheWikiMarkdownDocument, findWikiRevision, getWikiMeta, getWikiPage, getWikiRevision, getWikiSyncDirty, listWikiPages,
   getActiveWikiRevisions, isWikiPageDeletionCurrent, listWikiFilePageEntries, listWikiJobs, listWikiPageEntries, listWikiSourceStates, removeWikiJob, removeWikiMarkdownCache,
@@ -122,6 +124,7 @@ export function noteWikiMarkdownFileChanged(path: string) {
 export async function getWikiArticleFileSignature(path: string): Promise<string | null> {
   const options = await getFilePathOptions(ensureWikiWorkspaceRelativePath(path))
   if (!await exists(options.path, { baseDir: options.baseDir })) return 'missing'
+  if (!isTauri()) return null
   const info = await stat(options.path, { baseDir: options.baseDir })
   if (!info.isFile) return '!non-file'
   return info.mtime ? [info.size, info.mtime.getTime(), info.birthtime?.getTime(), info.dev, info.ino].join(':') : null

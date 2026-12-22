@@ -6,7 +6,9 @@ import { NOTEGEN_SLOT_IDS, type NoteGenSlotId } from './slots.ts'
 export function readNimiModelChoices(shell: Pick<NimiShellElement, 'getSlotState'> | null) {
   function configured(id: NoteGenSlotId) {
     const slot = shell?.getSlotState(id)
-    return slot?.modelName && (
+    if (!slot?.modelName) return null
+    if (typeof slot.ready === 'boolean') return slot.ready ? slot : null
+    return (
       slot.posture === 'local-configured' || slot.posture === 'cloud-configured' || slot.posture === 'external-configured'
     ) ? slot : null
   }

@@ -25,10 +25,31 @@ import {
   getKnowledgeSourceDocument,
 } from '@/lib/knowledge-content'
 import { getKnowledgeSettings, isKnowledgeSourceEnabled } from '@/lib/knowledge-settings'
+import {
+  createWorkspaceTaskSignal,
+  getWorkspaceTaskEpoch,
+  isAbortError,
+  isWorkspaceTaskCurrent,
+  registerWorkspaceTaskCanceller,
+} from '@/lib/nimi/workspace-tasks'
+import { captureWikiWorkspaceGuard } from '@/lib/wiki/context'
 import type { KnowledgeSourceDocument, KnowledgeSourceType } from '@/types/knowledge'
 
 const pendingKeys = new Set<string>()
 let drainPromise: Promise<void> | null = null
+let queueGeneration = 0
+let activeIndexController: AbortController | null = null
+
+export function cancelKnowledgeIndexing(): void {
+  queueGeneration += 1
+  pendingKeys.clear()
+  activeIndexController?.abort(new DOMException('Knowledge indexing cancelled', 'AbortError'))
+  activeIndexController = null
+}
+
+registerWorkspaceTaskCanceller(() => {
+  cancelKnowledgeIndexing()
+})
 
 async function isAutoIndexEnabled() {
   const store = await Store.load('store.json')
@@ -81,9 +102,20 @@ export async function refreshChangedKnowledgeRegistry(types: KnowledgeSourceType
   await refresh(remaining.filter(change => keys.has(change.sourceKey)))
 }
 
-export async function indexKnowledgeDocument(document: KnowledgeSourceDocument): Promise<boolean> {
+export async function indexKnowledgeDocument(
+  document: KnowledgeSourceDocument,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const epoch = getWorkspaceTaskEpoch()
+  const isCurrentWorkspace = captureWikiWorkspaceGuard()
+  const effectiveSignal = createWorkspaceTaskSignal(signal)
+  const stillCurrent = () => !effectiveSignal.aborted && isWorkspaceTaskCurrent(epoch) && isCurrentWorkspace()
+  if (!stillCurrent()) return false
+
   const needsIndex = await registerDocument(document)
   if (!needsIndex) return true
+  if (!stillCurrent()) return false
+
   await updateKnowledgeSourceIndexState(document.sourceKey, {
     status: 'indexing',
     indexedHash: null,
@@ -91,10 +123,15 @@ export async function indexKnowledgeDocument(document: KnowledgeSourceDocument):
   try {
     const embeddings: NoteEmbedding[] = []
     for (let offset = 0; offset < document.chunks.length; offset += 16) {
+      if (!stillCurrent()) return false
       embeddings.push(...await fetchEmbeddings(
-        document.chunks.slice(offset, offset + 16).map(chunk => chunk.content)
+        document.chunks.slice(offset, offset + 16).map(chunk => chunk.content),
+        'retrieval-document',
+        effectiveSignal,
       ))
+      if (!stillCurrent()) return false
     }
+    if (!stillCurrent()) return false
     if (embeddings.length !== document.chunks.length || embeddings.some(item => !item)) {
       throw new Error('Embedding 返回不完整')
     }
@@ -112,12 +149,16 @@ export async function indexKnowledgeDocument(document: KnowledgeSourceDocument):
         }] : []
       })
     )
+    if (!stillCurrent()) return false
     await updateKnowledgeSourceIndexState(document.sourceKey, {
       status: 'ready',
       indexedHash: document.contentHash,
     })
     return true
   } catch (error) {
+    if (!stillCurrent() || isAbortError(error)) {
+      return false
+    }
     await updateKnowledgeSourceIndexState(document.sourceKey, {
       status: 'failed',
       indexedHash: null,
@@ -129,14 +170,21 @@ export async function indexKnowledgeDocument(document: KnowledgeSourceDocument):
 
 async function drainQueue() {
   if (drainPromise) return drainPromise
+  const generation = queueGeneration
+  const epoch = getWorkspaceTaskEpoch()
+  const controller = new AbortController()
+  activeIndexController = controller
   drainPromise = (async () => {
     while (pendingKeys.size > 0) {
+      if (generation !== queueGeneration || !isWorkspaceTaskCurrent(epoch) || controller.signal.aborted) break
       const settings = await getKnowledgeSettings()
+      if (generation !== queueGeneration || !isWorkspaceTaskCurrent(epoch) || controller.signal.aborted) break
       if (settings.indexPaused || !await isAutoIndexEnabled() || !await hasStructuredIndexConsent()) break
       const sourceKey = pendingKeys.values().next().value as string | undefined
       if (!sourceKey) break
       pendingKeys.delete(sourceKey)
       const document = await getKnowledgeSourceDocument(sourceKey)
+      if (generation !== queueGeneration || !isWorkspaceTaskCurrent(epoch) || controller.signal.aborted) break
       if (!document) {
         if (sourceKey.startsWith('article:')) {
           await deleteVectorDocumentsByFilename(sourceKey)
@@ -150,9 +198,10 @@ async function drainQueue() {
         await registerDocument(document)
         continue
       }
-      await indexKnowledgeDocument(document)
+      await indexKnowledgeDocument(document, controller.signal)
     }
   })().finally(() => {
+    if (activeIndexController === controller) activeIndexController = null
     drainPromise = null
   })
   return drainPromise
@@ -183,8 +232,14 @@ export async function resumeKnowledgeIndexQueue() {
 }
 
 export async function processStructuredKnowledgeSources(
-  onProgress?: (current: number, total: number, title: string) => void
+  onProgress?: (current: number, total: number, title: string) => void,
+  signal?: AbortSignal,
 ) {
+  const epoch = getWorkspaceTaskEpoch()
+  const isCurrentWorkspace = captureWikiWorkspaceGuard()
+  const effectiveSignal = createWorkspaceTaskSignal(signal)
+  const stillCurrent = () => !effectiveSignal.aborted && isWorkspaceTaskCurrent(epoch) && isCurrentWorkspace()
+
   const documents = [
     ...await collectRecordKnowledgeDocuments(),
     ...await collectCanvasKnowledgeDocuments(),
@@ -193,9 +248,13 @@ export async function processStructuredKnowledgeSources(
   let failed = 0
   let paused = false
   for (let index = 0; index < documents.length; index++) {
+    if (!stillCurrent()) {
+      paused = true
+      break
+    }
     const document = documents[index]
     const settings = await getKnowledgeSettings()
-    if (settings.indexPaused) {
+    if (!stillCurrent() || settings.indexPaused) {
       paused = true
       break
     }
@@ -204,8 +263,11 @@ export async function processStructuredKnowledgeSources(
       await registerDocument(document)
       continue
     }
-    if (await indexKnowledgeDocument(document)) success++
-    else failed++
+    if (await indexKnowledgeDocument(document, effectiveSignal)) success++
+    else if (!stillCurrent()) {
+      paused = true
+      break
+    } else failed++
   }
   return { total: documents.length, success, failed, paused }
 }

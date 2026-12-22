@@ -12,6 +12,18 @@ import {
   type VectorIndexStats
 } from '@/db/vector';
 import useRagSettingsStore from '@/stores/ragSettings';
+import {
+  getWorkspaceTaskEpoch,
+  isAbortError,
+  isWorkspaceTaskCurrent,
+  registerWorkspaceTaskCanceller,
+} from '@/lib/nimi/workspace-tasks';
+
+let activeBatchController: AbortController | null = null;
+registerWorkspaceTaskCanceller(() => {
+  activeBatchController?.abort(new DOMException('Vector indexing cancelled', 'AbortError'));
+  activeBatchController = null;
+});
 
 interface VectorState {
   isAutoVectorEnabled: boolean;    // 是否在文件保存后自动更新向量
@@ -31,7 +43,7 @@ interface VectorState {
 
   // 处理向量
   processAllDocuments: () => Promise<void>;
-  processDocument: (filename: string, content: string) => Promise<void>;
+  processDocument: (filename: string, content: string, signal?: AbortSignal) => Promise<boolean>;
   checkEmbeddingModel: () => Promise<boolean>;
   checkRerankModel: () => Promise<boolean>;
   refreshIndexStats: () => Promise<void>;
@@ -106,12 +118,18 @@ const useVectorStore = create<VectorState>((set, get) => ({
     // 如果已经在处理中，直接返回
     if (get().isProcessing) return;
 
+    const epoch = getWorkspaceTaskEpoch();
+    const controller = new AbortController();
+    activeBatchController = controller;
+    const stillCurrent = () => !controller.signal.aborted && isWorkspaceTaskCurrent(epoch);
+
     let processingToast: ReturnType<typeof toast> | undefined;
     let previousDocuments: VectorDocumentSnapshot[] | null = null;
 
     try {
       // 检查嵌入模型是否可用
       const modelAvailable = await get().checkEmbeddingModel();
+      if (!stillCurrent()) return;
       if (!modelAvailable) {
         toast({
           title: '向量处理',
@@ -127,6 +145,10 @@ const useVectorStore = create<VectorState>((set, get) => ({
       const forceRebuild = useRagSettingsStore.getState().indexNeedsRebuild;
       if (forceRebuild) {
         previousDocuments = await getAllVectorDocuments();
+        if (!stillCurrent()) {
+          set({ isProcessing: false });
+          return;
+        }
         await clearVectorDb();
       }
 
@@ -139,27 +161,45 @@ const useVectorStore = create<VectorState>((set, get) => ({
 
       // 处理所有文档，带进度回调
       const result = await processAllMarkdownFiles((current, total, fileName) => {
+        if (!stillCurrent()) return;
         processingToast?.update({
           title: '向量处理中',
           description: `已处理 ${current}/${total}：${fileName}`,
           duration: Infinity,
         });
-      });
+      }, controller.signal);
+      if (!stillCurrent()) {
+        set({ isProcessing: false });
+        processingToast.dismiss();
+        return;
+      }
       const { processStructuredKnowledgeSources } = await import('@/lib/knowledge-index');
       const structuredResult = await processStructuredKnowledgeSources((current, total, title) => {
+        if (!stillCurrent()) return;
         processingToast?.update({
           title: '知识库处理中',
           description: `已处理结构化内容 ${current}/${total}：${title}`,
           duration: Infinity,
         });
-      });
+      }, controller.signal);
+      if (!stillCurrent()) {
+        set({ isProcessing: false });
+        processingToast.dismiss();
+        return;
+      }
 
       const totalFailed = result.failed + structuredResult.failed;
       if ((totalFailed > 0 || result.paused || structuredResult.paused) && previousDocuments) {
         await replaceAllVectorDocuments(previousDocuments);
       }
 
-      if (!await initBM25Search()) {
+      if (!stillCurrent() || !await initBM25Search()) {
+        set({ isProcessing: false });
+        processingToast.dismiss();
+        return;
+      }
+
+      if (!stillCurrent()) {
         set({ isProcessing: false });
         processingToast.dismiss();
         return;
@@ -200,8 +240,12 @@ const useVectorStore = create<VectorState>((set, get) => ({
         duration: 5000,
       });
     } catch (error) {
-      console.error('处理文档向量失败:', error);
       set({ isProcessing: false });
+      if (!stillCurrent() || isAbortError(error)) {
+        processingToast?.dismiss();
+        return;
+      }
+      console.error('处理文档向量失败:', error);
 
       if (previousDocuments) {
         try {
@@ -225,15 +269,22 @@ const useVectorStore = create<VectorState>((set, get) => ({
       } else {
         toast(errorToast);
       }
+    } finally {
+      if (activeBatchController === controller) {
+        activeBatchController = null;
+      }
     }
   },
 
   // 处理单个文档向量
-  processDocument: async (filePath: string, content: string) => {
+  processDocument: async (filePath: string, content: string, signal?: AbortSignal) => {
     try {
-      await processMarkdownFile(filePath, content);
+      return await processMarkdownFile(filePath, content, signal);
     } catch (error) {
-      console.error(`处理文档 ${filePath} 向量失败:`, error);
+      if (!isAbortError(error)) {
+        console.error(`处理文档 ${filePath} 向量失败:`, error);
+      }
+      return false;
     }
   },
 

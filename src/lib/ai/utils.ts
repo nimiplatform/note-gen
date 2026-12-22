@@ -1,3 +1,4 @@
+import { getNimiShell } from '@nimiplatform/app-shell'
 import { loadWebSearchSettings } from '@/lib/web-search/settings'
 import { createNoteGenChatClient } from '@/lib/nimi/chat'
 import { requireNoteGenScope } from '@/lib/nimi/session'
@@ -121,6 +122,11 @@ export function getChatTokenLimitParams(
  */
 export function hasTextConfiguration(config: AiConfig | undefined): boolean {
   if (config) return true
+  const shell = getNimiShell()
+  if (shell) {
+    shell.requireRuntime({ action: 'ai', slotId: NOTEGEN_SLOT_IDS.main })
+    return false
+  }
   const zh = normalizeLocale(localStorage.getItem(LANGUAGE_STORAGE_KEY)) === 'zh'
   toast({ title: zh ? '写作助手' : 'Writing assistant',
     description: zh ? '点窗口边缘的 Nimi 按钮，选择文本模型。' : 'Choose a text model with the Nimi button at the edge of the window.',

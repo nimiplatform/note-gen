@@ -6,6 +6,7 @@ import { convertToWav } from '../audio-converter'
 import type { TranscriptionMode } from '../speech/types'
 import type { NimiAppScope } from '@nimiplatform/app-shell'
 import { NOTEGEN_SLOT_IDS } from './slots'
+import { createWorkspaceTaskSignal } from './workspace-tasks'
 
 export class TranscriptionUnavailable extends Error {
   constructor(readonly reason: 'localModelRequired' | 'noModelConfigured') {
@@ -20,11 +21,12 @@ export interface RecordingInput {
 }
 
 export async function transcribeRecording({ audio: audioBlob, mode, scope }: RecordingInput): Promise<string> {
-  scope.signal.throwIfAborted()
+  const signal = createWorkspaceTaskSignal(scope.signal)
+  signal.throwIfAborted()
   const { ai, aiConfig } = scope.client
   const slotId = NOTEGEN_SLOT_IDS.transcribe
   const snapshot = await aiConfig.get({ slotId })
-  scope.signal.throwIfAborted()
+  signal.throwIfAborted()
   const selected = snapshot.effectiveSelections.find(item => item.capabilityContract === 'audio.transcribe')
   if (selected?.state !== 'ready' || !selected.resource ||
       (mode === 'local' && selected.resource.oneofKind !== 'local')) {
@@ -44,9 +46,9 @@ export async function transcribeRecording({ audio: audioBlob, mode, scope }: Rec
   const wav = audioBlob.type === 'audio/wav' ? audioBlob : await convertToWav(audioBlob)
   if (wav.type !== 'audio/wav') throw new Error('The recording could not be converted to WAV.')
   const body = new Uint8Array(await wav.arrayBuffer())
-  scope.signal.throwIfAborted()
-  const { artifactId } = await ai.artifacts.uploadStream({ mimeType: 'audio/wav', body, signal: scope.signal })
-  scope.signal.throwIfAborted()
+  signal.throwIfAborted()
+  const { artifactId } = await ai.artifacts.uploadStream({ mimeType: 'audio/wav', body, signal })
+  signal.throwIfAborted()
   const submitted = await ai.scenarioJobs.submit({
     type: 'speech-transcribe', language: '', prompt: '', responseFormat: '',
     mimeType: 'audio/wav', inputs: [{ role: 'source', ref: { artifactId }, mediaKind: 'audio' }],
@@ -55,11 +57,11 @@ export async function transcribeRecording({ audio: audioBlob, mode, scope }: Rec
     ai: createNimiLocalAppRuntimeScenarioJobClient(ai, options),
     jobId: submitted.job.jobId,
     scenarioType: ScenarioType.SPEECH_TRANSCRIBE,
-    signal: scope.signal,
-    cancelSignal: scope.signal,
+    signal,
+    cancelSignal: signal,
     abortReason: 'NoteGen session ended',
   })
-  scope.signal.throwIfAborted()
+  signal.throwIfAborted()
   const extracted = extractNimiRuntimeSpeechTranscriptionOutput(observed.output)
   return extracted.transcription?.text ?? extracted.text
 }

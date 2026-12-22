@@ -24,7 +24,14 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { useTranslations } from "next-intl"
-import { BaseDirectory, writeTextFile, exists, readFile } from "@tauri-apps/plugin-fs"
+import { BaseDirectory, readFile } from "@tauri-apps/plugin-fs"
+import { exists, writeTextFile } from "@/lib/nimi/workspace-files"
+import { hasNoteGenRuntime } from "@/lib/nimi/session"
+import {
+  getWorkspaceTaskEpoch,
+  isWorkspaceTaskCurrent,
+  registerWorkspaceTaskCanceller,
+} from "@/lib/nimi/workspace-tasks"
 import { getFilePathOptions, getWorkspacePath } from "@/lib/workspace"
 import { joinRelativePath } from "@/lib/path"
 import { toast } from "@/hooks/use-toast"
@@ -550,11 +557,16 @@ export const OrganizeNotes = forwardRef<OrganizeNotesHandle, OrganizeNotesProps>
     abortControllerRef.current = controller
     const signal = controller.signal
     const attempt = practice?.attempt
+    const taskEpoch = getWorkspaceTaskEpoch()
     const workspaceSettingsPath = useSettingStore.getState().workspacePath
-    const workspaceChanged = () => attempt && useSettingStore.getState().workspacePath !== workspaceSettingsPath
+    const workspaceChanged = () => !isWorkspaceTaskCurrent(taskEpoch)
+      || useSettingStore.getState().workspacePath !== workspaceSettingsPath
     let streamingStarted = false
-    const stopWatchingWorkspace = attempt && useSettingStore.subscribe((current, previous) => {
+    const stopWatchingWorkspace = useSettingStore.subscribe((current, previous) => {
       if (current.workspacePath !== previous.workspacePath) controller.abort()
+    })
+    const stopTaskCanceller = registerWorkspaceTaskCanceller(() => {
+      controller.abort()
     })
 
     // Prepare file path outside try block for access in finally
@@ -712,7 +724,7 @@ export const OrganizeNotes = forwardRef<OrganizeNotesHandle, OrganizeNotesProps>
 
       // A navigation during preparation must not start a stream into another note.
       if (attempt && !await isCurrentOrganizeAttempt(attempt)) return
-      if (signal.aborted || useArticleStore.getState().activeFilePath !== filePath) return
+      if (signal.aborted || workspaceChanged() || !hasNoteGenRuntime() || useArticleStore.getState().activeFilePath !== filePath) return
 
       streamingStarted = true
       setSkipSyncOnSave(true)
@@ -741,7 +753,7 @@ export const OrganizeNotes = forwardRef<OrganizeNotesHandle, OrganizeNotesProps>
         if (state.activeFilePath !== filePath) controller.abort()
       })
       const displayContent = () => {
-        if (fullContent === displayedContent || workspaceChanged() || useArticleStore.getState().activeFilePath !== filePath) return
+        if (fullContent === displayedContent || workspaceChanged() || !hasNoteGenRuntime() || useArticleStore.getState().activeFilePath !== filePath) return
         displayedContent = fullContent
         markEditorPathMutation(filePath)
         setCurrentArticle(fullContent)
@@ -749,9 +761,9 @@ export const OrganizeNotes = forwardRef<OrganizeNotesHandle, OrganizeNotesProps>
       }
       const flushContent = async () => {
         const content = fullContent
-        if (content === savedContent || workspaceChanged()) return
+        if (content === savedContent || workspaceChanged() || !hasNoteGenRuntime()) return
         const written = await runEditorPathWriteTransaction(filePath, async () => {
-          if (workspaceChanged()) return true
+          if (workspaceChanged() || !hasNoteGenRuntime()) return true
           markEditorPathMutation(filePath)
           if (workspace.isCustom) {
             await writeTextFile(pathOptions.path, content)
@@ -827,7 +839,7 @@ export const OrganizeNotes = forwardRef<OrganizeNotesHandle, OrganizeNotesProps>
         }
       }
       if (attempt && !await isCurrentOrganizeAttempt(attempt)) return
-      if (signal.aborted || useArticleStore.getState().activeFilePath !== filePath) return
+      if (signal.aborted || workspaceChanged() || !hasNoteGenRuntime() || useArticleStore.getState().activeFilePath !== filePath) return
 
       // Re-enable sync after AI generation
       setSkipSyncOnSave(false)
@@ -931,6 +943,7 @@ export const OrganizeNotes = forwardRef<OrganizeNotesHandle, OrganizeNotesProps>
         })
       }
     } finally {
+      stopTaskCanceller()
       stopWatchingWorkspace?.()
       if (attempt) cancelOrganizeAttempt(attempt)
       organizingRef.current = false
