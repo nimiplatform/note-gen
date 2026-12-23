@@ -89,16 +89,17 @@ export function loadGuestMarkdownDraft(
 export function saveGuestMarkdownDraft(
   storage: GuestMarkdownStorage | null | undefined,
   draft: GuestMarkdownDraft,
-): void {
-  if (!storage || !draft.hasEdited) return
+): boolean {
+  if (!storage || !draft.hasEdited) return false
   try {
     storage.setItem(GUEST_MARKDOWN_DRAFT_STORAGE_KEY, JSON.stringify({
       fileName: draft.fileName,
       content: draft.content,
       hasEdited: true,
     }))
+    return true
   } catch {
-    // Storage may be unavailable or full in restricted browsing modes.
+    return false
   }
 }
 

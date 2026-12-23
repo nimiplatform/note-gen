@@ -1,3 +1,8 @@
+# NoteGen 0.40.4 for Nimi
+
+- The Web editor explains why a guest draft can still be visible to others using the same browser after you close the tab or sign out. Download a copy if needed, then choose **New** to clear the draft.
+- **New** stays labeled on small screens. The editor warns you if the browser cannot save a change, including clearing the draft.
+
 # NoteGen 0.40.3 for Nimi
 
 - Notes check the active session when your PC reconnects. Signing out stops requests from using the old session.

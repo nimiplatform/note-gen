@@ -46,7 +46,8 @@ const COPY = {
     aiAssist: 'AI Assist',
     placeholder: 'Start writing in Markdown...',
     emptyPreview: 'Nothing to preview yet.',
-    localNotice: 'Temporary local draft — download to keep a copy on this device.',
+    localNotice: 'This browser keeps your guest draft when you close the tab, sign in or sign out. Others using this browser may see it. Download a copy if needed, then choose New to clear it.',
+    saveFailed: 'This browser could not save the change. Others may still see a previous draft. Download any work you want to keep.',
     words: (count: number) => `${count} words`,
     characters: (count: number) => `${count} chars`,
     pcWorkspaceFeature: 'PC Markdown workspace',
@@ -67,7 +68,8 @@ const COPY = {
     aiAssist: 'AI 写作',
     placeholder: '开始用 Markdown 记录想法...',
     emptyPreview: '暂无可预览的内容。',
-    localNotice: '本地临时草稿，可随时下载 .md 文件保存。',
+    localNotice: '访客草稿保存在此浏览器中，关闭页面、登录或退出后，其他使用者仍可能看到。需要留存请先下载，再点「新建」清空。',
+    saveFailed: '浏览器保存失败，其他使用者仍可能看到旧草稿。请下载需要保留的内容。',
     words: (count: number) => `${count} 词`,
     characters: (count: number) => `${count} 字`,
     pcWorkspaceFeature: '电脑 Markdown 工作区',
@@ -91,13 +93,14 @@ export function WebGuestMarkdownWorkspace({ language }: { language: 'zh' | 'en' 
     loadGuestMarkdownDraft(readGuestStorage(), language)
   ))
   const [viewMode, setViewMode] = useState<ViewMode>('split')
+  const [saveFailed, setSaveFailed] = useState(false)
   const [copied, setCopied] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const updateDraft = useCallback((next: GuestMarkdownDraft) => {
     setDraft(next)
-    saveGuestMarkdownDraft(readGuestStorage(), next)
+    setSaveFailed(!saveGuestMarkdownDraft(readGuestStorage(), next))
   }, [])
 
   useEffect(() => {
@@ -270,7 +273,7 @@ export function WebGuestMarkdownWorkspace({ language }: { language: 'zh' | 'en' 
           />
           <Button type="button" variant="ghost" size="xs" onClick={handleNewNote} className="gap-1">
             <FilePlus2 className="size-3.5" />
-            <span className="hidden sm:inline">{copy.newNote}</span>
+            <span>{copy.newNote}</span>
           </Button>
           <Button
             type="button"
@@ -351,8 +354,10 @@ export function WebGuestMarkdownWorkspace({ language }: { language: 'zh' | 'en' 
         )}
       </main>
 
-      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-background px-3 text-xs text-muted-foreground">
-        <span className="truncate">{copy.localNotice}</span>
+      <footer className="flex min-h-7 shrink-0 flex-wrap items-center justify-between gap-x-3 border-t border-border bg-background px-3 py-1.5 text-xs text-muted-foreground">
+        {saveFailed
+          ? <span role="alert" className="text-destructive">{copy.saveFailed}</span>
+          : <span>{copy.localNotice}</span>}
         <span className="shrink-0 tabular-nums">
           {copy.words(wordCount)} · {copy.characters(content.length)}
         </span>

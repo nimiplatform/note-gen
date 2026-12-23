@@ -12,7 +12,11 @@ Click the microphone to start or stop recording. Double-click it to choose an au
 
 ## Work in your browser
 
-Before signing in, you can edit, preview, and download a temporary local Markdown note in your browser. To open your PC workspace, keep NoteGen and Nimi Home open on your primary PC and sign in to the Web App with the same Nimi account. In Home, allow the browser to list and read notes in the PC workspace. Saving changes and creating files have separate permissions. Open a note in the file list to edit it or summarize it. If the connection drops, keep the tab open while editing, reconnect from the Nimi recovery bar or edge button, then save your draft.
+Before signing in, you can edit and preview a Markdown draft. NoteGen saves the filename and text in this browser. Closing the tab, signing in or signing out leaves the draft here. Signing in does not upload it to your PC workspace.
+
+Anyone using the same browser profile may see your guest draft. On a shared device, choose **Download .md** if you need a copy, then choose **New** to replace the saved draft with a blank note. If the browser cannot save the change, the previous draft may still be visible.
+
+To open your PC workspace, keep NoteGen and Nimi Home open on your primary PC and sign in to the Web App with the same Nimi account. In Home, allow the browser to list and read notes in the PC workspace. Saving changes and creating files have separate permissions. Open a note in the file list to edit it or summarize it. If the connection drops, keep the tab open while editing, reconnect from the Nimi recovery bar or edge button, then save your draft.
 
 ## Your notes and data
 

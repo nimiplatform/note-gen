@@ -113,7 +113,7 @@ test('guest Markdown draft supports preview/download and persists across connect
     content: '# River Survey\n\n- Observed herons\n- Saved locally',
     hasEdited: true,
   }
-  saveGuestMarkdownDraft(storage, authored)
+  assert.equal(saveGuestMarkdownDraft(storage, authored), true)
   assert.ok(backing.has(GUEST_MARKDOWN_DRAFT_STORAGE_KEY))
 
   const download = createGuestMarkdownDownloadPayload(authored.fileName, authored.content)
@@ -125,6 +125,14 @@ test('guest Markdown draft supports preview/download and persists across connect
   resetPrivateAccountState('signed-out')
   const restored = loadGuestMarkdownDraft(storage, 'en')
   assert.deepEqual(restored, authored)
+
+  const blank = { fileName: 'untitled.md', content: '', hasEdited: true }
+  assert.equal(saveGuestMarkdownDraft(null, blank), false)
+  const blocked = { ...storage, setItem: () => { throw new Error('Storage unavailable') } }
+  assert.equal(saveGuestMarkdownDraft(blocked, blank), false)
+  assert.deepEqual(loadGuestMarkdownDraft(storage, 'en'), authored)
+  assert.equal(saveGuestMarkdownDraft(storage, blank), true)
+  assert.deepEqual(loadGuestMarkdownDraft(storage, 'en'), blank)
 })
 
 test('readNimiModelChoices honors 0.27 slot.ready false during transient disconnect', () => {
