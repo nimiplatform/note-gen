@@ -1,0 +1,81 @@
+name: NoteGen Apple Silicon build comparison
+on:
+  push:
+    branches:
+      - codex/mac-capacity-20261224-1c75ea4a
+permissions:
+  contents: read
+jobs:
+  mac-build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - macos-15
+          - macos-26
+        target:
+          - macos-aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          ref: 1c75ea4af8a46b81aa55822292e75981733191a6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ">=24.24.0 <25.0.0"
+          check-latest: true
+          package-manager-cache: false
+      - name: Record source and Apple Silicon environment
+        shell: bash
+        run: |-
+          set -eu
+          test "$(git rev-parse HEAD)" = "1c75ea4af8a46b81aa55822292e75981733191a6"
+          test "$(uname -m)" = arm64
+          sw_vers
+          uname -m
+          xcodebuild -version
+          node -v
+          shasum -a 256 pnpm-lock.yaml
+          df -h .
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Test declared target
+        run: pnpm exec nimi-app test
+      - name: Build development target
+        env:
+          NIMI_APP_TARGET: ${{ matrix.target }}
+        shell: pwsh
+        run: pnpm exec nimi-app build --target $env:NIMI_APP_TARGET
+      - name: Require build to preserve the tracked source tree
+        shell: bash
+        run: test -z "$(git status --porcelain)"
+      - name: Pack development target
+        env:
+          NIMI_APP_TARGET: ${{ matrix.target }}
+        shell: pwsh
+        run: pnpm exec nimi-app pack --target $env:NIMI_APP_TARGET
+      - name: Verify packaged metadata and archive
+        shell: bash
+        run: |-
+          set -eu
+          cd dist/nimi-app
+          stem=io.github.nimiplatform.note-gen-0.40.4-macos-aarch64
+          test -s "$stem.nimiapp"
+          test -s "$stem.app-info.json"
+          test -s "$stem.target.json"
+          test "$(jq -r .target_id "$stem.target.json")" = macos-aarch64
+          test "$(jq -r .version "$stem.target.json")" = 0.40.4
+          test "$(jq -r .sha256 "$stem.target.json")" = "$(shasum -a 256 "$stem.nimiapp" | cut -d' ' -f1)"
+          unzip -tq "$stem.nimiapp"
+          shasum -a 256 "$stem".*
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: compare-${{ matrix.runner }}-macos-aarch64
+          path: |
+            dist/nimi-app/*.nimiapp
+            dist/nimi-app/*.target.json
+            dist/nimi-app/*.app-info.json
+          if-no-files-found: error
+          retention-days: 3
