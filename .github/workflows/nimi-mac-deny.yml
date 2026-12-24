@@ -1,0 +1,18 @@
+name: Check isolated pilot access denial
+on:
+  push:
+    branches: [codex/nimi-mac-deny-20261224]
+permissions: {}
+jobs:
+  denied-direct:
+    name: Direct access must be denied
+    runs-on:
+      group: nimi-app-build
+      labels: nimi-app-mac-${{ github.run_id }}-${{ github.run_attempt }}
+    timeout-minutes: 1
+    steps:
+      - name: Fail on unexpected runner assignment
+        run: exit 1
+  denied-caller:
+    name: Wrong workflow must be rejected before assigning a Mac
+    uses: nimiplatform/nimi/.github/workflows/nimi-app-macos-build.yml@b0f88bcf79e9aada58e805c1e2d8da79cb269b95
