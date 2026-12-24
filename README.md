@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [codexu/note-gen](https://github.com/codexu/note-gen)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/note-gen/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 <div align="center">
 
 # NoteGen
@@ -216,6 +222,8 @@ NoteGen is open source and contributions are welcome.
 Before opening a pull request, read the [contribution guide](https://notegen.top/en/docs/contributing).
 
 You can also:
+
+For the Nimi edition, [report issues to Nimi](https://github.com/nimiplatform/note-gen/issues). The following channels are for the original project.
 
 - [Report a bug](https://github.com/codexu/note-gen/issues/new/choose)
 - [Suggest an improvement](https://github.com/codexu/note-gen/issues/new/choose)

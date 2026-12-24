@@ -1,3 +1,9 @@
+> **Nimi 独立适配版** · 原项目 [codexu/note-gen](https://github.com/codexu/note-gen)
+>
+> 本分支由 Nimi 维护，并非原项目官方发行，也不代表原项目方背书。[向 Nimi 反馈本版问题](https://github.com/nimiplatform/note-gen/issues)。
+>
+> 欢迎原项目方接续维护。即使许可允许继续使用，我们也会按原项目方的意愿撤下适配版。[开源适配原则](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.zh-CN.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 <div align="center">
 
 # NoteGen
@@ -206,6 +212,8 @@ NoteGen 是一个开源项目，欢迎参与代码、翻译、文档和产品体
 提交 Pull Request 前，请先阅读[贡献指南](https://notegen.top/cn/docs/contributing)。
 
 你也可以：
+
+Nimi 适配版请[向 Nimi 反馈](https://github.com/nimiplatform/note-gen/issues)。以下渠道供原版使用。
 
 - [提交 Bug](https://github.com/codexu/note-gen/issues/new/choose)
 - [提出改进建议](https://github.com/codexu/note-gen/issues/new/choose)
