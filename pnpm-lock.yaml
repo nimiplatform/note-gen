@@ -5,6 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@nimiplatform/app-tools': file:local-packages/app-tools-macpilot-7b2c02bdc5f3.tgz
   '@lezer/common': 1.5.2
 
 importers:
@@ -400,8 +401,8 @@ importers:
         specifier: ^20.3.0
         version: 20.3.1
       '@nimiplatform/app-tools':
-        specifier: ^0.18.1
-        version: 0.18.1(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))
+        specifier: file:local-packages/app-tools-macpilot-7b2c02bdc5f3.tgz
+        version: file:local-packages/app-tools-macpilot-7b2c02bdc5f3.tgz(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))
       '@nimiplatform/nimi-coding':
         specifier: ^0.7.1
         version: 0.7.1
@@ -1394,8 +1395,9 @@ packages:
       '@capacitor/core':
         optional: true
 
-  '@nimiplatform/app-tools@0.18.1':
-    resolution: {integrity: sha512-ctdrXAwywxnd8D0UO/Qc0XTEASCptx1egWXpUyYf3VH1KV1j/jN4KE/Y1JPZ9yrlfy8InGFfA4TTpKkr0KlW1w==}
+  '@nimiplatform/app-tools@file:local-packages/app-tools-macpilot-7b2c02bdc5f3.tgz':
+    resolution: {integrity: sha512-SrKeAuX2500J+/HP2IlekmshCy11ZXSexiZrynitWxpQc69aZd/NE9Vo1mLSw17o8loD7dKrXBt5Ie85gd5bmA==, tarball: file:local-packages/app-tools-macpilot-7b2c02bdc5f3.tgz}
+    version: 0.18.3
     engines: {node: '>=24.24.0 <25.0.0'}
     hasBin: true
     peerDependencies:
@@ -8767,7 +8769,7 @@ snapshots:
     transitivePeerDependencies:
       - '@grpc/grpc-js'
 
-  '@nimiplatform/app-tools@0.18.1(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))':
+  '@nimiplatform/app-tools@file:local-packages/app-tools-macpilot-7b2c02bdc5f3.tgz(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))':
     dependencies:
       '@napi-rs/image': 1.16.1
       pngjs: 7.0.0

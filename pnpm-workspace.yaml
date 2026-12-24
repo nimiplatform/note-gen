@@ -2,3 +2,4 @@ packages:
   - "."
 overrides:
   "@lezer/common": "1.5.2"
+  "@nimiplatform/app-tools": "file:local-packages/app-tools-macpilot-7b2c02bdc5f3.tgz"

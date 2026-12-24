@@ -1,0 +1,4 @@
+{
+  "repository": "nimiplatform/note-gen",
+  "macos_workflow": "nimiplatform/nimi/.github/workflows/nimi-app-macos-build.yml@b0f88bcf79e9aada58e805c1e2d8da79cb269b95"
+}
