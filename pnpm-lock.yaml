@@ -400,8 +400,8 @@ importers:
         specifier: ^20.3.0
         version: 20.3.1
       '@nimiplatform/app-tools':
-        specifier: ^0.18.1
-        version: 0.18.1(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))
+        specifier: ^0.18.4
+        version: 0.18.4(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))
       '@nimiplatform/nimi-coding':
         specifier: ^0.7.1
         version: 0.7.1
@@ -1394,8 +1394,8 @@ packages:
       '@capacitor/core':
         optional: true
 
-  '@nimiplatform/app-tools@0.18.1':
-    resolution: {integrity: sha512-ctdrXAwywxnd8D0UO/Qc0XTEASCptx1egWXpUyYf3VH1KV1j/jN4KE/Y1JPZ9yrlfy8InGFfA4TTpKkr0KlW1w==}
+  '@nimiplatform/app-tools@0.18.4':
+    resolution: {integrity: sha512-e0zzD0GRRQrMIWyeMuCh6oFRWtH9GRMSpgbc9SKstMNn1Azz70a1TLAiWb9izQZRKNQz7qKxWyUTCPpudJS9AA==}
     engines: {node: '>=24.24.0 <25.0.0'}
     hasBin: true
     peerDependencies:
@@ -8174,7 +8174,7 @@ snapshots:
       env-paths: 3.0.0
       graceful-fs: 4.2.11
       progress: 2.0.3
-      semver: 7.7.2
+      semver: 7.8.6
       sumchecker: 3.0.1
     optionalDependencies:
       undici: 7.28.0
@@ -8193,7 +8193,7 @@ snapshots:
       debug: 4.4.3
       isbinaryfile: 4.0.10
       plist: 3.1.1
-      semver: 7.7.2
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
@@ -8767,7 +8767,7 @@ snapshots:
     transitivePeerDependencies:
       - '@grpc/grpc-js'
 
-  '@nimiplatform/app-tools@0.18.1(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))':
+  '@nimiplatform/app-tools@0.18.4(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.89.2)(tsx@4.23.15)(yaml@2.8.0))':
     dependencies:
       '@napi-rs/image': 1.16.1
       pngjs: 7.0.0
